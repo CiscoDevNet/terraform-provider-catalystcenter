@@ -1,5 +1,10 @@
 ---
 name: Assign Planned Access Points
+# Custom code for access_point_id in resource_catalystcenter_planned_access_point_position.go:
+#  - ModifyPlan: once the AP is assigned, the planned AP is gone, so any later change forces replacement.
+#  - Create/Update: assign after the planned AP exists. If the assignment fails, the planned AP is deleted.
+#  - Read: falls back to the operational AP position when the planned AP no longer exists.
+#  - Delete: tolerates NCMP00102 (planned AP already consumed), then unassigns the AP.
 rest_endpoint: /dna/intent/api/v2/floors/%v/plannedAccessPointPositions/assignAccessPointPositions
 get_rest_endpoint: /dna/intent/api/v2/floors/%v/accessPointPositions
 get_no_id: true
