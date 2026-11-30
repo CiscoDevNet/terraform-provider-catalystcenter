@@ -1,0 +1,41 @@
+---
+name: Fabric Extended Node
+rest_endpoint: /dna/intent/api/v1/sda/fabricDevices
+res_description: Adopts the fabric membership of an extended node (EN) or policy extended node (PEN) so that it can be managed, and removes it from the fabric when destroyed. An extended node cannot be added to a fabric through the API - Catalyst Center adds it automatically once the switch has been onboarded through the SD-Access extended node workflow. Creating this resource therefore never writes to Catalyst Center; it only reads the existing fabric membership and fails if the device is not an extended node of the given fabric. Destroying it removes the extended node from the fabric, which cannot be undone through the API - the switch has to be reset and onboarded again.
+no_data_source: true
+id_from_query_path: response.0
+id_from_query_path_attribute: id
+import_no_id: true
+put_no_id: true
+device_unreachability_warning: true
+doc_category: SDA
+mutex: true
+skip_minimum_test: true
+test_tags: [SDA]
+attributes:
+  - model_name: networkDeviceId
+    query_param: true
+    requires_replace: true
+    data_path: '0'
+    response_data_path: response.0.networkDeviceId
+    mandatory: true
+    description: Network device ID of the extended node
+    type: String
+    example: 5e6f7b3a-2b0b-4a7d-8b1c-0d4b1cd5e1b1
+  - model_name: fabricId
+    query_param: true
+    requires_replace: true
+    data_path: '0'
+    response_data_path: response.0.fabricId
+    mandatory: true
+    description: ID of the fabric site or zone the extended node belongs to
+    type: String
+    example: c4b85bb2-ce3f-4db9-a32b-e439a388ac2f
+  - model_name: deviceRoles
+    data_path: '0'
+    response_data_path: response.0.deviceRoles
+    type: Set
+    element_type: String
+    computed: true
+    exclude_test: true
+    description: Roles of the fabric device as reported by Catalyst Center, for example `EXTENDED_NODE`
