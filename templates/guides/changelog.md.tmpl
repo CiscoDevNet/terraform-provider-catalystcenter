@@ -10,7 +10,10 @@ description: |-
 ## 0.6.10 (unreleased)
 
 - Add `catalystcenter_fabric_extended_node` resource to adopt the fabric membership of an extended node or policy extended node that Catalyst Center onboarded, and to remove it from the fabric on destroy. Creating it never writes to Catalyst Center
+- Add `catalystcenter_assign_planned_access_points` resource to assign planned APs on a floor, referenced by name, to operational APs from the inventory
+- Add `access_point_id` attribute to the `catalystcenter_planned_access_point_position` resource to assign an operational AP to the planned AP
 - Fix `catalystcenter_deploy_template` resource assuming that a failed or timed-out deployment succeeded when its status could not be read
+- Fix `catalystcenter_planned_access_point_position` resource destroy failing with `NCMP00102` when the planned AP no longer exists
 
 ## 0.6.9
 
