@@ -1,5 +1,14 @@
 ---
 name: Fabric Extended Node
+# Create, Update and Delete are hand-written in
+# internal/provider/resource_catalystcenter_fabric_extended_node.go, outside the
+# template markers. Do not regenerate them:
+# - Create is adopt-only. It never writes to Catalyst Center (an extended node
+#   cannot be added to a fabric through the API) and fails unless the device is an
+#   EXTENDED_NODE or POLICY_EXTENDED_NODE of the given fabric.
+# - Update does nothing; network_device_id and fabric_id force replacement.
+# - Delete refuses to remove a fabric device that is not EN/PEN. This is the only
+#   guard on imported resources, because import runs Read, not Create.
 rest_endpoint: /dna/intent/api/v1/sda/fabricDevices
 res_description: Adopts the fabric membership of an extended node (EN) or policy extended node (PEN) so that it can be managed, and removes it from the fabric when destroyed. An extended node cannot be added to a fabric through the API - Catalyst Center adds it automatically once the switch has been onboarded through the SD-Access extended node workflow. Creating this resource therefore never writes to Catalyst Center; it only reads the existing fabric membership and fails if the device is not an extended node of the given fabric. Destroying it removes the extended node from the fabric, which cannot be undone through the API - the switch has to be reset and onboarded again.
 no_data_source: true
