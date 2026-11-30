@@ -5,7 +5,6 @@ get_rest_endpoint: /dna/intent/api/v2/floors/%v/accessPointPositions
 get_no_id: true
 root_list: true
 id_from_attribute: true
-post_update: true
 mutex: true
 no_import: true
 no_data_source: true
