@@ -29,6 +29,7 @@ data "catalystcenter_planned_access_point_position" "example" {
 
 ### Read-Only
 
+- `access_point_id` (String) Network device ID of an operational Access Point to assign to this planned Access Point
 - `ap_type` (String) AP model type. Use /dna/intent/api/v1/maps/supported-access-points to find supported models
 - `id` (String) The id of the object
 - `mac_address` (String) MAC address of the planned Access Point

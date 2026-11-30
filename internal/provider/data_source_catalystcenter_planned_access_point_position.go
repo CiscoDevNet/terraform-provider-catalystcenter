@@ -127,6 +127,10 @@ func (d *PlannedAccessPointPositionDataSource) Schema(ctx context.Context, req d
 					},
 				},
 			},
+			"access_point_id": schema.StringAttribute{
+				MarkdownDescription: "Network device ID of an operational Access Point to assign to this planned Access Point",
+				Computed:            true,
+			},
 		},
 	}
 }

@@ -77,7 +77,7 @@ func (d *{{camelCase .Name}}DataSource) Schema(ctx context.Context, req datasour
 			},
 			{{- range  .Attributes}}
 			{{- $localId := and .Id .QueryParamNoBody $.IdFromAttribute $.DataSourceNoId}}
-			{{- if and (not .Value) (or (not .QueryParamNoBody) $localId $.DataSourceNoInputs)}}
+			{{- if not .Value}}
             "{{.TfName}}": schema.{{if isNestedListSetMap .}}{{.Type}}Nested{{else if isList .}}List{{else if isSet .}}Set{{else if eq .Type "Versions"}}List{{else if eq .Type "Version"}}Int64{{else}}{{.Type}}{{end}}Attribute{
 				MarkdownDescription: "{{.Description}}",
 				{{- if isListSet .}}
