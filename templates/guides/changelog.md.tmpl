@@ -7,7 +7,7 @@ description: |-
 
 # Changelog
 
-## 0.6.10 (unreleased)
+## 0.6.10
 
 - Add `catalystcenter_fabric_extended_node` resource to adopt the fabric membership of an extended node or policy extended node that Catalyst Center onboarded, and to remove it from the fabric on destroy. Creating it never writes to Catalyst Center
 - Add `catalystcenter_assign_planned_access_points` resource to assign planned APs on a floor, referenced by name, to operational APs from the inventory
