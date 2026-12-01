@@ -4,6 +4,7 @@
 - Add `catalystcenter_template_network_profile_assignments` resource and data source to manage and read CLI template assignments to network profiles, including wireless profiles
 - Fix `catalystcenter_assign_templates_to_tag` and `catalystcenter_assign_devices_to_tag` rejecting empty member lists
 - Fix `catalystcenter_network_profile_for_sites_assignments` dropping the building assignment when changing from an area and its building to the building alone
+- Fix `catalystcenter_sync_device_credential` resource failing with `NCND00050` when several credentials are applied at the same time, and show the reason for each device when the apply fails with `NCIM11014`
 
 ## 0.6.10
 

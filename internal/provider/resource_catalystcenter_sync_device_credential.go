@@ -128,46 +128,20 @@ func (r *SyncDeviceCredentialResource) Create(ctx context.Context, req resource.
 
 	params := ""
 	res, err := r.client.Post(plan.getPath()+params, body)
-	if err != nil {
-		retryErrorCodes := []string{"NCND00010"}
-		errorCode := res.Get("response.errorCode").String()
+	if err != nil && isRetryableSyncDeviceCredentialError(res) {
+		maxWaitTime := time.Duration(r.client.DefaultMaxAsyncWaitTime) * time.Second
+		startTime := time.Now()
+		retryInterval := 15 * time.Second
 
-		shouldRetry := false
-		for _, code := range retryErrorCodes {
-			if errorCode == code {
-				shouldRetry = true
-				break
-			}
-		}
-
-		if shouldRetry {
-			maxWaitTime := time.Duration(r.client.DefaultMaxAsyncWaitTime) * time.Second
-			startTime := time.Now()
-			retryInterval := 15 * time.Second
-
-			for shouldRetry && time.Since(startTime) < maxWaitTime {
-				tflog.Warn(ctx, fmt.Sprintf("%s: Error code %s encountered, waiting %v before retry (elapsed: %v, max: %v)",
-					plan.Id.ValueString(), errorCode, retryInterval, time.Since(startTime), maxWaitTime))
-				time.Sleep(retryInterval)
-				res, err = r.client.Post(plan.getPath()+params, body)
-
-				if err == nil {
-					shouldRetry = false
-				} else {
-					errorCode = res.Get("response.errorCode").String()
-					shouldRetry = false
-					for _, code := range retryErrorCodes {
-						if errorCode == code {
-							shouldRetry = true
-							break
-						}
-					}
-				}
-			}
+		for err != nil && isRetryableSyncDeviceCredentialError(res) && time.Since(startTime) < maxWaitTime {
+			tflog.Warn(ctx, fmt.Sprintf("%s: Error code %s encountered, waiting %v before retry (elapsed: %v, max: %v)",
+				plan.Id.ValueString(), res.Get("response.errorCode").String(), retryInterval, time.Since(startTime), maxWaitTime))
+			time.Sleep(retryInterval)
+			res, err = r.client.Post(plan.getPath()+params, body)
 		}
 	}
 	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (%s), got error: %s, %s", "POST", err, res.String()))
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (%s), got error: %s, %s%s", "POST", err, res.String(), r.failedSubtaskReasons(res)))
 		return
 	}
 	plan.Id = types.StringValue(plan.SiteId.ValueString() + "/" + plan.DeviceCredentialId.ValueString())
@@ -176,6 +150,41 @@ func (r *SyncDeviceCredentialResource) Create(ctx context.Context, req resource.
 
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
+}
+
+// NCND00050 with "... already exists" is returned when applies run concurrently.
+func isRetryableSyncDeviceCredentialError(res cc.Res) bool {
+	switch res.Get("response.errorCode").String() {
+	case "NCND00010":
+		return true
+	case "NCND00050":
+		return strings.Contains(res.Get("response.detail").String(), "already exists")
+	}
+	return false
+}
+
+// A failed apply task only reports the number of failed devices (NCIM11014); the
+// reason for each device is in its subtasks.
+func (r *SyncDeviceCredentialResource) failedSubtaskReasons(res cc.Res) string {
+	taskId := res.Get("response.id").String()
+	if taskId == "" || !res.Get("response.isError").Bool() {
+		return ""
+	}
+	tree, err := r.client.Get("/dna/intent/api/v1/task/" + url.PathEscape(taskId) + "/tree")
+	if err != nil {
+		return ""
+	}
+	var reasons []string
+	for _, task := range tree.Get("response").Array() {
+		reason := task.Get("failureReason").String()
+		if task.Get("id").String() != taskId && task.Get("isError").Bool() && reason != "" {
+			reasons = append(reasons, "  - "+reason)
+		}
+	}
+	if len(reasons) == 0 {
+		return ""
+	}
+	return "\n\nFailed subtasks:\n" + strings.Join(reasons, "\n")
 }
 
 // Section below is generated&owned by "gen/generator.go". //template:begin read
