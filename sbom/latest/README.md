@@ -42,9 +42,9 @@ git push
 
 ## Current Version
 
-**Provider Version**: v0.6.9
-**Generated**: 2026-11-20
-**Syft Version**: v1.54.0
+**Provider Version**: v0.6.10
+**Generated**: 2026-12-01
+**Syft Version**: v1.57.2
 
 ## Usage
 
