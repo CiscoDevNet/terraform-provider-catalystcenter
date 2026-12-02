@@ -1,6 +1,6 @@
 ## 0.6.11 (unreleased)
 
-- Fix `catalystcenter_device` resource destroy failing with `ResourceNotFound` when the device has already been removed from the inventory, for example by destroying its `catalystcenter_provision_device`, which also deletes the device from the inventory
+- Fix `catalystcenter_device` destroy failing with `ResourceNotFound` when the device was already removed from the inventory
 
 ## 0.6.10
 
