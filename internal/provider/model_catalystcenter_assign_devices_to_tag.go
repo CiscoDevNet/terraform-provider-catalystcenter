@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/CiscoDevNet/terraform-provider-catalystcenter/internal/provider/helpers"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -46,9 +47,29 @@ func (data AssignDevicesToTag) getPath() string {
 
 // End of section. //template:end getPath
 
+// Section below is generated&owned by "gen/generator.go". //template:begin getFallbackPath
+
+// End of section. //template:end getFallbackPath
+
 // Section below is generated&owned by "gen/generator.go". //template:begin getPathDelete
 
 // End of section. //template:end getPathDelete
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathGet
+
+// End of section. //template:end getPathGet
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathPost
+
+// End of section. //template:end getPathPost
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathPut
+
+// End of section. //template:end getPathPut
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathIdQuery
+
+// End of section. //template:end getPathIdQuery
 
 // Section below is generated&owned by "gen/generator.go". //template:begin toBody
 func (data AssignDevicesToTag) toBody(ctx context.Context, state AssignDevicesToTag) string {
@@ -68,28 +89,29 @@ func (data AssignDevicesToTag) toBody(ctx context.Context, state AssignDevicesTo
 
 // End of section. //template:end toBody
 
+// Section below is generated&owned by "gen/generator.go". //template:begin fromBody
 func (data *AssignDevicesToTag) fromBody(ctx context.Context, res gjson.Result) {
-	// Extract and convert the list of instanceUuids
-	instanceUuidAttrValues := extractInstanceUuids(res)
-
-	// Check if instanceUuidAttrValues is not empty, assign it to DeviceIds, else assign a null list
-	if len(instanceUuidAttrValues) > 0 {
-		data.DeviceIds = types.SetValueMust(types.StringType, instanceUuidAttrValues)
+	// Retrieve the 'id' attribute, if Data Source doesn't require id
+	data.Id = types.StringValue(fmt.Sprint(data.TagId.ValueString()))
+	if value := res.Get("response.#.instanceUuid"); value.Exists() && len(value.Array()) > 0 {
+		data.DeviceIds = helpers.GetStringSet(value.Array())
 	} else {
 		data.DeviceIds = types.SetNull(types.StringType)
 	}
 }
 
+// End of section. //template:end fromBody
+
+// Section below is generated&owned by "gen/generator.go". //template:begin updateFromBody
 func (data *AssignDevicesToTag) updateFromBody(ctx context.Context, res gjson.Result) {
-	instanceUuidAttrValues := extractInstanceUuids(res)
-
-	// Check if instanceUuidAttrValues is not empty, assign it to DeviceIds, else assign a null list
-	if len(instanceUuidAttrValues) > 0 {
-		data.DeviceIds = types.SetValueMust(types.StringType, instanceUuidAttrValues)
+	if value := res.Get("response.#.instanceUuid"); value.Exists() && !data.DeviceIds.IsNull() {
+		data.DeviceIds = helpers.GetStringSet(value.Array())
 	} else {
 		data.DeviceIds = types.SetNull(types.StringType)
 	}
 }
+
+// End of section. //template:end updateFromBody
 
 // Section below is generated&owned by "gen/generator.go". //template:begin isNull
 func (data *AssignDevicesToTag) isNull(ctx context.Context, res gjson.Result) bool {

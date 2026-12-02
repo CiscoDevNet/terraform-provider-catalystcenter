@@ -1,0 +1,1 @@
+terraform import catalystcenter_template_network_profile_assignments.example "<template_id>"

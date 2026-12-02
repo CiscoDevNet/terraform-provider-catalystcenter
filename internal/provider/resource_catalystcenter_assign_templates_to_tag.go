@@ -99,6 +99,63 @@ func (r *AssignTemplatesToTagResource) Configure(_ context.Context, req resource
 // End of section. //template:end model
 
 // Section below is generated&owned by "gen/generator.go". //template:begin create
+
+// memberIds returns the non-null member IDs of "template_ids".
+func (r *AssignTemplatesToTagResource) memberIds(ctx context.Context, data AssignTemplatesToTag) []string {
+	var ids []string
+	if !data.TemplateIds.IsNull() && !data.TemplateIds.IsUnknown() {
+		data.TemplateIds.ElementsAs(ctx, &ids, false)
+	}
+	return ids
+}
+
+// withMembers returns a copy of data whose "template_ids" only holds the given member IDs.
+func (r *AssignTemplatesToTagResource) withMembers(ctx context.Context, data AssignTemplatesToTag, ids []string) AssignTemplatesToTag {
+	data.TemplateIds, _ = types.SetValueFrom(ctx, types.StringType, ids)
+	return data
+}
+
+// attachedMemberIds returns the member IDs currently assigned on the controller.
+func (r *AssignTemplatesToTagResource) attachedMemberIds(ctx context.Context, data AssignTemplatesToTag) (map[string]struct{}, error) {
+	res, err := r.client.Get(data.getPath() + "?memberType=template")
+	if err != nil && strings.Contains(err.Error(), "StatusCode 404") {
+		return map[string]struct{}{}, nil // a parent without members may answer 404
+	} else if err != nil {
+		return nil, fmt.Errorf("%s, %s", err, res.String())
+	}
+	current := AssignTemplatesToTag{TagId: data.TagId}
+	current.fromBody(ctx, res)
+	ids := map[string]struct{}{}
+	for _, id := range r.memberIds(ctx, current) {
+		ids[id] = struct{}{}
+	}
+	return ids, nil
+}
+
+// attachMembers assigns every planned member that is not assigned on the controller yet. Members that are
+// already assigned are never sent again, as some APIs reject re-assigning them.
+func (r *AssignTemplatesToTagResource) attachMembers(ctx context.Context, plan AssignTemplatesToTag) error {
+	attached, err := r.attachedMemberIds(ctx, plan)
+	if err != nil {
+		return err
+	}
+	var missing []string
+	for _, id := range r.memberIds(ctx, plan) {
+		if _, ok := attached[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	body := r.withMembers(ctx, plan, missing).toBody(ctx, AssignTemplatesToTag{})
+	res, err := r.client.Post(plan.getPath(), body)
+	if err != nil {
+		return fmt.Errorf("%s, %s", err, res.String())
+	}
+	return nil
+}
+
 func (r *AssignTemplatesToTagResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan AssignTemplatesToTag
@@ -112,13 +169,8 @@ func (r *AssignTemplatesToTagResource) Create(ctx context.Context, req resource.
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Create", plan.Id.ValueString()))
 
-	// Create object
-	body := plan.toBody(ctx, AssignTemplatesToTag{})
-
-	params := ""
-	res, err := r.client.Post(plan.getPath()+params, body)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (%s), got error: %s, %s", "POST", err, res.String()))
+	if err := r.attachMembers(ctx, plan); err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (POST), got error: %s", err))
 		return
 	}
 	plan.Id = types.StringValue(fmt.Sprint(plan.TagId.ValueString()))
@@ -156,8 +208,9 @@ func (r *AssignTemplatesToTagResource) Read(ctx context.Context, req resource.Re
 		return
 	}
 
-	// If every attribute is set to null we are dealing with an import operation and therefore reading all attributes
-	if state.isNull(ctx, res) {
+	// Import (no ID yet) reads every member; afterwards only managed members are refreshed. An emptied member set
+	// must not switch back to the import path, or members attached outside Terraform would be adopted and removed.
+	if state.Id.IsNull() {
 		state.fromBody(ctx, res)
 	} else {
 		state.updateFromBody(ctx, res)
@@ -170,6 +223,8 @@ func (r *AssignTemplatesToTagResource) Read(ctx context.Context, req resource.Re
 }
 
 // End of section. //template:end read
+
+// Section below is generated&owned by "gen/generator.go". //template:begin update
 
 func (r *AssignTemplatesToTagResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
@@ -190,41 +245,23 @@ func (r *AssignTemplatesToTagResource) Update(ctx context.Context, req resource.
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Update", plan.Id.ValueString()))
 
-	// Handle removed template IDs
-	stateTemplateIds := make(map[string]struct{})
-	planTemplateIds := make(map[string]struct{})
-
-	if !state.TemplateIds.IsNull() {
-		var stateValues []string
-		state.TemplateIds.ElementsAs(ctx, &stateValues, false)
-		for _, id := range stateValues {
-			stateTemplateIds[id] = struct{}{}
-		}
+	// Detach members that are in state but no longer in the plan
+	planIds := map[string]struct{}{}
+	for _, id := range r.memberIds(ctx, plan) {
+		planIds[id] = struct{}{}
 	}
-
-	if !plan.TemplateIds.IsNull() {
-		var planValues []string
-		plan.TemplateIds.ElementsAs(ctx, &planValues, false)
-		for _, id := range planValues {
-			planTemplateIds[id] = struct{}{}
-		}
-	}
-
-	for id := range stateTemplateIds {
-		if _, exists := planTemplateIds[id]; !exists {
-			_, err := r.client.Delete(plan.getPath() + "/" + url.QueryEscape(id))
-			if err != nil {
-				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete template (%s), got error: %s", id, err))
+	for _, id := range r.memberIds(ctx, state) {
+		if _, ok := planIds[id]; !ok {
+			if err := r.detachMember(ctx, state, id); err != nil {
+				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to remove member %s (DELETE), got error: %s", id, err))
 				return
 			}
 		}
 	}
 
-	body := plan.toBody(ctx, state)
-	params := ""
-	res, err := r.client.Post(plan.getPath()+params, body)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (PUT), got error: %s, %s", err, res.String()))
+	// Attach planned members that are not assigned on the controller
+	if err := r.attachMembers(ctx, plan); err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (POST), got error: %s", err))
 		return
 	}
 
@@ -232,6 +269,19 @@ func (r *AssignTemplatesToTagResource) Update(ctx context.Context, req resource.
 
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
+}
+
+// End of section. //template:end update
+
+// Section below is generated&owned by "gen/generator.go". //template:begin delete
+
+// detachMember removes one member from the parent object; a member that is already gone is not an error.
+func (r *AssignTemplatesToTagResource) detachMember(ctx context.Context, state AssignTemplatesToTag, memberId string) error {
+	res, err := r.client.Delete(state.getPath() + "/" + url.PathEscape(memberId))
+	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+		return fmt.Errorf("%s, %s", err, res.String())
+	}
+	return nil
 }
 
 func (r *AssignTemplatesToTagResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -245,27 +295,21 @@ func (r *AssignTemplatesToTagResource) Delete(ctx context.Context, req resource.
 		return
 	}
 
-	// Extract TemplateIds into a slice of strings
-	var templateIds []string
-	diags = state.TemplateIds.ElementsAs(ctx, &templateIds, false)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
+	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 
-	// Iterate over TemplateIds and delete each one
-	for _, templateId := range templateIds {
-		tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", templateId))
-		res, err := r.client.Delete(state.getPath() + "/" + url.QueryEscape(templateId))
-		if err != nil {
-			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete template with ID %s (DELETE), got error: %s, %s", templateId, err, res.String()))
+	for _, id := range r.memberIds(ctx, state) {
+		if err := r.detachMember(ctx, state, id); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to remove member %s (DELETE), got error: %s", id, err))
 			return
 		}
-		tflog.Debug(ctx, fmt.Sprintf("%s: Delete finished successfully", templateId))
 	}
+
+	tflog.Debug(ctx, fmt.Sprintf("%s: Delete finished successfully", state.Id.ValueString()))
 
 	resp.State.RemoveResource(ctx)
 }
+
+// End of section. //template:end delete
 
 // Section below is generated&owned by "gen/generator.go". //template:begin import
 func (r *AssignTemplatesToTagResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -282,3 +326,38 @@ func (r *AssignTemplatesToTagResource) ImportState(ctx context.Context, req reso
 }
 
 // End of section. //template:end import
+
+// Section below is generated&owned by "gen/generator.go". //template:begin readcache
+func (r *AssignTemplatesToTagResource) ReadCache(ctx context.Context, req resource.ReadRequest, state AssignTemplatesToTag, params string) (cc.Res, error) {
+	var err error
+	cacheKey := "AssignTemplatesToTag::"
+
+	_, cacheSuffix, found := strings.Cut(params, "?")
+	queryPart, err := url.ParseQuery(cacheSuffix)
+	if err == nil {
+		delete(queryPart, "id")
+		newQuery := queryPart.Encode()
+		cacheSuffix = "?" + newQuery
+		cacheKey += cacheSuffix
+	}
+
+	cachedValue, found := r.cache.Get(cacheKey)
+	if found {
+		tflog.Debug(ctx, fmt.Sprintf("hit cache for %s", cacheKey))
+		ccRes, ok := cachedValue.(cc.Res)
+		if ok {
+			return ccRes, nil
+		}
+		tflog.Info(ctx, fmt.Sprintf("Invalid cache entry type for %s", cacheKey))
+		r.cache.Delete(cacheKey)
+	}
+	res, err := r.client.Get(state.getPath() + params)
+	singleRes := res
+	if err == nil {
+		tflog.Debug(ctx, fmt.Sprintf("set cache for %s", cacheKey))
+		r.cache.Set(cacheKey, res)
+	}
+	return singleRes, err
+}
+
+// End of section. //template:end readcache

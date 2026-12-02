@@ -99,6 +99,63 @@ func (r *AssignDevicesToTagResource) Configure(_ context.Context, req resource.C
 // End of section. //template:end model
 
 // Section below is generated&owned by "gen/generator.go". //template:begin create
+
+// memberIds returns the non-null member IDs of "device_ids".
+func (r *AssignDevicesToTagResource) memberIds(ctx context.Context, data AssignDevicesToTag) []string {
+	var ids []string
+	if !data.DeviceIds.IsNull() && !data.DeviceIds.IsUnknown() {
+		data.DeviceIds.ElementsAs(ctx, &ids, false)
+	}
+	return ids
+}
+
+// withMembers returns a copy of data whose "device_ids" only holds the given member IDs.
+func (r *AssignDevicesToTagResource) withMembers(ctx context.Context, data AssignDevicesToTag, ids []string) AssignDevicesToTag {
+	data.DeviceIds, _ = types.SetValueFrom(ctx, types.StringType, ids)
+	return data
+}
+
+// attachedMemberIds returns the member IDs currently assigned on the controller.
+func (r *AssignDevicesToTagResource) attachedMemberIds(ctx context.Context, data AssignDevicesToTag) (map[string]struct{}, error) {
+	res, err := r.client.Get(data.getPath() + "?memberType=networkdevice")
+	if err != nil && strings.Contains(err.Error(), "StatusCode 404") {
+		return map[string]struct{}{}, nil // a parent without members may answer 404
+	} else if err != nil {
+		return nil, fmt.Errorf("%s, %s", err, res.String())
+	}
+	current := AssignDevicesToTag{TagId: data.TagId}
+	current.fromBody(ctx, res)
+	ids := map[string]struct{}{}
+	for _, id := range r.memberIds(ctx, current) {
+		ids[id] = struct{}{}
+	}
+	return ids, nil
+}
+
+// attachMembers assigns every planned member that is not assigned on the controller yet. Members that are
+// already assigned are never sent again, as some APIs reject re-assigning them.
+func (r *AssignDevicesToTagResource) attachMembers(ctx context.Context, plan AssignDevicesToTag) error {
+	attached, err := r.attachedMemberIds(ctx, plan)
+	if err != nil {
+		return err
+	}
+	var missing []string
+	for _, id := range r.memberIds(ctx, plan) {
+		if _, ok := attached[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	body := r.withMembers(ctx, plan, missing).toBody(ctx, AssignDevicesToTag{})
+	res, err := r.client.Post(plan.getPath(), body)
+	if err != nil {
+		return fmt.Errorf("%s, %s", err, res.String())
+	}
+	return nil
+}
+
 func (r *AssignDevicesToTagResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan AssignDevicesToTag
@@ -112,13 +169,8 @@ func (r *AssignDevicesToTagResource) Create(ctx context.Context, req resource.Cr
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Create", plan.Id.ValueString()))
 
-	// Create object
-	body := plan.toBody(ctx, AssignDevicesToTag{})
-
-	params := ""
-	res, err := r.client.Post(plan.getPath()+params, body)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (%s), got error: %s, %s", "POST", err, res.String()))
+	if err := r.attachMembers(ctx, plan); err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (POST), got error: %s", err))
 		return
 	}
 	plan.Id = types.StringValue(fmt.Sprint(plan.TagId.ValueString()))
@@ -156,8 +208,9 @@ func (r *AssignDevicesToTagResource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	// If every attribute is set to null we are dealing with an import operation and therefore reading all attributes
-	if state.isNull(ctx, res) {
+	// Import (no ID yet) reads every member; afterwards only managed members are refreshed. An emptied member set
+	// must not switch back to the import path, or members attached outside Terraform would be adopted and removed.
+	if state.Id.IsNull() {
 		state.fromBody(ctx, res)
 	} else {
 		state.updateFromBody(ctx, res)
@@ -170,6 +223,8 @@ func (r *AssignDevicesToTagResource) Read(ctx context.Context, req resource.Read
 }
 
 // End of section. //template:end read
+
+// Section below is generated&owned by "gen/generator.go". //template:begin update
 
 func (r *AssignDevicesToTagResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
@@ -190,41 +245,23 @@ func (r *AssignDevicesToTagResource) Update(ctx context.Context, req resource.Up
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Update", plan.Id.ValueString()))
 
-	// Handle removed device IDs
-	stateDeviceIds := make(map[string]struct{})
-	planDeviceIds := make(map[string]struct{})
-
-	if !state.DeviceIds.IsNull() {
-		var stateValues []string
-		state.DeviceIds.ElementsAs(ctx, &stateValues, false)
-		for _, id := range stateValues {
-			stateDeviceIds[id] = struct{}{}
-		}
+	// Detach members that are in state but no longer in the plan
+	planIds := map[string]struct{}{}
+	for _, id := range r.memberIds(ctx, plan) {
+		planIds[id] = struct{}{}
 	}
-
-	if !plan.DeviceIds.IsNull() {
-		var planValues []string
-		plan.DeviceIds.ElementsAs(ctx, &planValues, false)
-		for _, id := range planValues {
-			planDeviceIds[id] = struct{}{}
-		}
-	}
-
-	for id := range stateDeviceIds {
-		if _, exists := planDeviceIds[id]; !exists {
-			_, err := r.client.Delete(plan.getPath() + "/" + url.QueryEscape(id))
-			if err != nil {
-				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete device (%s), got error: %s", id, err))
+	for _, id := range r.memberIds(ctx, state) {
+		if _, ok := planIds[id]; !ok {
+			if err := r.detachMember(ctx, state, id); err != nil {
+				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to remove member %s (DELETE), got error: %s", id, err))
 				return
 			}
 		}
 	}
 
-	body := plan.toBody(ctx, state)
-	params := ""
-	res, err := r.client.Post(plan.getPath()+params, body)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (PUT), got error: %s, %s", err, res.String()))
+	// Attach planned members that are not assigned on the controller
+	if err := r.attachMembers(ctx, plan); err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (POST), got error: %s", err))
 		return
 	}
 
@@ -235,6 +272,17 @@ func (r *AssignDevicesToTagResource) Update(ctx context.Context, req resource.Up
 }
 
 // End of section. //template:end update
+
+// Section below is generated&owned by "gen/generator.go". //template:begin delete
+
+// detachMember removes one member from the parent object; a member that is already gone is not an error.
+func (r *AssignDevicesToTagResource) detachMember(ctx context.Context, state AssignDevicesToTag, memberId string) error {
+	res, err := r.client.Delete(state.getPath() + "/" + url.PathEscape(memberId))
+	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+		return fmt.Errorf("%s, %s", err, res.String())
+	}
+	return nil
+}
 
 func (r *AssignDevicesToTagResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
@@ -247,29 +295,21 @@ func (r *AssignDevicesToTagResource) Delete(ctx context.Context, req resource.De
 		return
 	}
 
-	// Extract DeviceIds into a slice of strings
-	var deviceIds []string
-	diags = state.DeviceIds.ElementsAs(ctx, &deviceIds, false)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
+	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 
-	// Iterate over DeviceIds and delete each one
-	for _, deviceId := range deviceIds {
-		tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", deviceId))
-		res, err := r.client.Delete(state.getPath() + "/" + url.QueryEscape(deviceId))
-		if err != nil {
-			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete device with ID %s (DELETE), got error: %s, %s", deviceId, err, res.String()))
+	for _, id := range r.memberIds(ctx, state) {
+		if err := r.detachMember(ctx, state, id); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to remove member %s (DELETE), got error: %s", id, err))
 			return
 		}
-		tflog.Debug(ctx, fmt.Sprintf("%s: Delete finished successfully", deviceId))
 	}
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Delete finished successfully", state.Id.ValueString()))
 
 	resp.State.RemoveResource(ctx)
 }
+
+// End of section. //template:end delete
 
 // Section below is generated&owned by "gen/generator.go". //template:begin import
 func (r *AssignDevicesToTagResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -286,3 +326,38 @@ func (r *AssignDevicesToTagResource) ImportState(ctx context.Context, req resour
 }
 
 // End of section. //template:end import
+
+// Section below is generated&owned by "gen/generator.go". //template:begin readcache
+func (r *AssignDevicesToTagResource) ReadCache(ctx context.Context, req resource.ReadRequest, state AssignDevicesToTag, params string) (cc.Res, error) {
+	var err error
+	cacheKey := "AssignDevicesToTag::"
+
+	_, cacheSuffix, found := strings.Cut(params, "?")
+	queryPart, err := url.ParseQuery(cacheSuffix)
+	if err == nil {
+		delete(queryPart, "id")
+		newQuery := queryPart.Encode()
+		cacheSuffix = "?" + newQuery
+		cacheKey += cacheSuffix
+	}
+
+	cachedValue, found := r.cache.Get(cacheKey)
+	if found {
+		tflog.Debug(ctx, fmt.Sprintf("hit cache for %s", cacheKey))
+		ccRes, ok := cachedValue.(cc.Res)
+		if ok {
+			return ccRes, nil
+		}
+		tflog.Info(ctx, fmt.Sprintf("Invalid cache entry type for %s", cacheKey))
+		r.cache.Delete(cacheKey)
+	}
+	res, err := r.client.Get(state.getPath() + params)
+	singleRes := res
+	if err == nil {
+		tflog.Debug(ctx, fmt.Sprintf("set cache for %s", cacheKey))
+		r.cache.Set(cacheKey, res)
+	}
+	return singleRes, err
+}
+
+// End of section. //template:end readcache

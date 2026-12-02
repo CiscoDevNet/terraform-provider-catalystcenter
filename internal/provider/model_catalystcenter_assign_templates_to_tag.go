@@ -23,7 +23,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/CiscoDevNet/terraform-provider-catalystcenter/internal/provider/helpers"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -47,9 +47,29 @@ func (data AssignTemplatesToTag) getPath() string {
 
 // End of section. //template:end getPath
 
+// Section below is generated&owned by "gen/generator.go". //template:begin getFallbackPath
+
+// End of section. //template:end getFallbackPath
+
 // Section below is generated&owned by "gen/generator.go". //template:begin getPathDelete
 
 // End of section. //template:end getPathDelete
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathGet
+
+// End of section. //template:end getPathGet
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathPost
+
+// End of section. //template:end getPathPost
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathPut
+
+// End of section. //template:end getPathPut
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathIdQuery
+
+// End of section. //template:end getPathIdQuery
 
 // Section below is generated&owned by "gen/generator.go". //template:begin toBody
 func (data AssignTemplatesToTag) toBody(ctx context.Context, state AssignTemplatesToTag) string {
@@ -69,45 +89,29 @@ func (data AssignTemplatesToTag) toBody(ctx context.Context, state AssignTemplat
 
 // End of section. //template:end toBody
 
-// Helper function to extract and convert instanceUuids
-func extractInstanceUuids(res gjson.Result) []attr.Value {
-	instanceUuids := []attr.Value{}
-
-	// Iterate over each item in the "response" array
-	res.Get("response").ForEach(func(key, value gjson.Result) bool {
-		// Check if "instanceUuid" exists and append it to the list
-		if uuid := value.Get("instanceUuid"); uuid.Exists() {
-			instanceUuids = append(instanceUuids, types.StringValue(uuid.String()))
-		}
-		return true // Continue iterating
-	})
-
-	return instanceUuids
-}
-
+// Section below is generated&owned by "gen/generator.go". //template:begin fromBody
 func (data *AssignTemplatesToTag) fromBody(ctx context.Context, res gjson.Result) {
-	// Extract and convert the list of instanceUuids
-	instanceUuidAttrValues := extractInstanceUuids(res)
-
-	// Check if instanceUuidAttrValues is not empty, assign it to TemplateIds, else assign a null list
-	if len(instanceUuidAttrValues) > 0 {
-		data.TemplateIds = types.SetValueMust(types.StringType, instanceUuidAttrValues)
+	// Retrieve the 'id' attribute, if Data Source doesn't require id
+	data.Id = types.StringValue(fmt.Sprint(data.TagId.ValueString()))
+	if value := res.Get("response.#.instanceUuid"); value.Exists() && len(value.Array()) > 0 {
+		data.TemplateIds = helpers.GetStringSet(value.Array())
 	} else {
 		data.TemplateIds = types.SetNull(types.StringType)
 	}
 }
 
+// End of section. //template:end fromBody
+
+// Section below is generated&owned by "gen/generator.go". //template:begin updateFromBody
 func (data *AssignTemplatesToTag) updateFromBody(ctx context.Context, res gjson.Result) {
-	// Extract and convert the list of instanceUuids
-	instanceUuidAttrValues := extractInstanceUuids(res)
-
-	// Check if instanceUuidAttrValues is not empty, assign it to TemplateIds, else assign a null list
-	if len(instanceUuidAttrValues) > 0 {
-		data.TemplateIds = types.SetValueMust(types.StringType, instanceUuidAttrValues)
+	if value := res.Get("response.#.instanceUuid"); value.Exists() && !data.TemplateIds.IsNull() {
+		data.TemplateIds = helpers.GetStringSet(value.Array())
 	} else {
 		data.TemplateIds = types.SetNull(types.StringType)
 	}
 }
+
+// End of section. //template:end updateFromBody
 
 // Section below is generated&owned by "gen/generator.go". //template:begin isNull
 func (data *AssignTemplatesToTag) isNull(ctx context.Context, res gjson.Result) bool {

@@ -779,14 +779,14 @@ func (data *{{camelCase .Name}}) fromBody(ctx context.Context, res gjson.Result)
 			item.{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Bool"}}false{{else if eq .Type "Int64"}}0{{else if eq .Type "String"}}""{{else}}{{.Type}}{{end}})
 			{{- end}}
 			{{- if and .WriteOnly .ExcludeTest (eq .Type "Bool") (not .QueryParamNoBody) }}
-			if cValue := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cValue.Exists() {
+			if cValue := v.Get("{{responseKey .}}"); cValue.Exists() {
 				item.{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "cValue" .}}{{else}}cValue.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 			} else {
 				item.{{toGoName .TfName}} = types.{{.Type}}Value(false)
 			}
 			{{- else if and (not .Value) (not .WriteOnly) (not .WoVersion) (not .Reference)}}
 			{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-			if cValue := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cValue.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && cValue.String() != ""{{end}} {
+			if cValue := v.Get("{{responseKey .}}"); cValue.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && cValue.String() != ""{{end}} {
 				item.{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "cValue" .}}{{else}}cValue.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 			} else {
 				{{- if .DefaultValue}}
@@ -796,26 +796,26 @@ func (data *{{camelCase .Name}}) fromBody(ctx context.Context, res gjson.Result)
 				{{- end}}
 			}
 			{{- else if isListSet .}}
-			if cValue := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cValue.Exists() && len(cValue.Array()) > 0 {
+			if cValue := v.Get("{{responseKey .}}"); cValue.Exists() && len(cValue.Array()) > 0 {
 				item.{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(cValue.Array())
 			} else {
 				item.{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 			}
 			{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-			if cValue := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cValue.Exists() && len(cValue.Map()) > 0 {
+			if cValue := v.Get("{{responseKey .}}"); cValue.Exists() && len(cValue.Map()) > 0 {
 				item.{{toGoName .TfName}} = helpers.GetStringMap(cValue.Map())
 			} else {
 				item.{{toGoName .TfName}} = types.MapNull(types.StringType)
 			}
 			{{- else if isNestedListSetMap .}}
-			if cValue := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cValue.Exists() && len(cValue.Array()) > 0 {
+			if cValue := v.Get("{{responseKey .}}"); cValue.Exists() && len(cValue.Array()) > 0 {
 				item.{{toGoName .TfName}} = make([]{{$name}}{{$cname}}{{toGoName .TfName}}, 0)
 				cValue.ForEach(func(ck, cv gjson.Result) bool {
 					cItem := {{$name}}{{$cname}}{{toGoName .TfName}}{}
 					{{- range .Attributes}}
 					{{- if and (not .Value) (not .WriteOnly) (not .WoVersion) (not .Reference)}}
 					{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-					if ccValue := cv.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); ccValue.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && ccValue.String() != ""{{end}} {
+					if ccValue := cv.Get("{{responseKey .}}"); ccValue.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && ccValue.String() != ""{{end}} {
 						cItem.{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "ccValue" .}}{{else}}ccValue.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 					} else {
 						{{- if .DefaultValue}}
@@ -825,26 +825,26 @@ func (data *{{camelCase .Name}}) fromBody(ctx context.Context, res gjson.Result)
 						{{- end}}
 					}
 					{{- else if isListSet .}}
-					if ccValue := cv.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); ccValue.Exists() && len(ccValue.Array()) > 0 {
+					if ccValue := cv.Get("{{responseKey .}}"); ccValue.Exists() && len(ccValue.Array()) > 0 {
 						cItem.{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(ccValue.Array())
 					} else {
 						cItem.{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 					}
 					{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-					if ccValue := cv.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); ccValue.Exists() && len(ccValue.Map()) > 0 {
+					if ccValue := cv.Get("{{responseKey .}}"); ccValue.Exists() && len(ccValue.Map()) > 0 {
 						cItem.{{toGoName .TfName}} = helpers.GetStringMap(ccValue.Map())
 					} else {
 						cItem.{{toGoName .TfName}} = types.MapNull(types.StringType)
 					}
 					{{- else if isNestedListSetMap .}}
-					if ccValue := cv.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); ccValue.Exists() && len(ccValue.Array()) > 0 {
+					if ccValue := cv.Get("{{responseKey .}}"); ccValue.Exists() && len(ccValue.Array()) > 0 {
 						cItem.{{toGoName .TfName}} = make([]{{$name}}{{$cname}}{{$ccname}}{{toGoName .TfName}}, 0)
 						ccValue.ForEach(func(cck, ccv gjson.Result) bool {
 							ccItem := {{$name}}{{$cname}}{{$ccname}}{{toGoName .TfName}}{}
 							{{- range .Attributes}}
 							{{- if and (not .Value) (not .WriteOnly) (not .WoVersion) (not .Reference)}}
 							{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-							if cccValue := ccv.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cccValue.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && cccValue.String() != ""{{end}} {
+							if cccValue := ccv.Get("{{responseKey .}}"); cccValue.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && cccValue.String() != ""{{end}} {
 								ccItem.{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "cccValue" .}}{{else}}cccValue.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 							} else {
 								{{- if .DefaultValue}}
@@ -854,13 +854,13 @@ func (data *{{camelCase .Name}}) fromBody(ctx context.Context, res gjson.Result)
 								{{- end}}
 							}
 							{{- else if isListSet .}}
-							if cccValue := ccv.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cccValue.Exists() && len(cccValue.Array()) > 0 {
+							if cccValue := ccv.Get("{{responseKey .}}"); cccValue.Exists() && len(cccValue.Array()) > 0 {
 								ccItem.{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(cccValue.Array())
 							} else {
 								ccItem.{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 							}
 							{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-							if cccValue := ccv.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); cccValue.Exists() && len(cccValue.Map()) > 0 {
+							if cccValue := ccv.Get("{{responseKey .}}"); cccValue.Exists() && len(cccValue.Map()) > 0 {
 								ccItem.{{toGoName .TfName}} = helpers.GetStringMap(cccValue.Map())
 							} else {
 								ccItem.{{toGoName .TfName}} = types.MapNull(types.StringType)
@@ -902,7 +902,9 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 	{{- $chunkElementName := "" }} 
 	{{- $chunkIsNestedMap := false }}
 	{{- range  .Attributes}}
-	{{- if .MaxElementsInRootList}}
+	{{- /* Drop rows whose id is no longer on the controller: chunked root lists, and the members of
+	       assignment resources (otherwise two vanished members leave two null ids -> Duplicate Set Element) */}}
+	{{- if or .MaxElementsInRootList (and $.Assignment (isNestedListSet .))}}
 	{{- $chunkElementName = .TfName }}
 	{{- $chunkIsNestedMap = isNestedMap . }}
 	{{- if isNestedMap .}}
@@ -970,19 +972,19 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 				{{- range .Attributes}}
 				{{- if and (not .Value) (not .WriteOnly) (not .WoVersion) (not .Reference)}}
 				{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-				if fv := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); fv.Exists() && !mapItem.{{toGoName .TfName}}.IsNull() {
+				if fv := v.Get("{{responseKey .}}"); fv.Exists() && !mapItem.{{toGoName .TfName}}.IsNull() {
 					mapItem.{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "fv" .}}{{else}}fv.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 				} else {{if .DefaultValue}}if mapItem.{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 					mapItem.{{toGoName .TfName}} = types.{{.Type}}Null()
 				}
 				{{- else if isListSet .}}
-				if fv := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); fv.Exists() && !mapItem.{{toGoName .TfName}}.IsNull() {
+				if fv := v.Get("{{responseKey .}}"); fv.Exists() && !mapItem.{{toGoName .TfName}}.IsNull() {
 					mapItem.{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(fv.Array())
 				} else {
 					mapItem.{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 				}
 				{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-				if fv := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); fv.Exists() && !mapItem.{{toGoName .TfName}}.IsNull() {
+				if fv := v.Get("{{responseKey .}}"); fv.Exists() && !mapItem.{{toGoName .TfName}}.IsNull() {
 					mapItem.{{toGoName .TfName}} = helpers.GetStringMap(fv.Map())
 				} else {
 					mapItem.{{toGoName .TfName}} = types.MapNull(types.StringType)
@@ -1012,10 +1014,10 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 		}
 		r := values[0]
 		{{- else}}
-		keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}}{{end}} }
+		keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{responseKey .}}", {{end}}{{end}}{{end}} }
 		keyValues := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if eq .Type "Int64"}}strconv.FormatInt(data.{{$list}}[i].{{toGoName .TfName}}.ValueInt64(), 10), {{else if eq .Type "Bool"}}strconv.FormatBool(data.{{$list}}[i].{{toGoName .TfName}}.ValueBool()), {{else if eq .Type "String"}}data.{{$list}}[i].{{toGoName .TfName}}.Value{{.Type}}(), {{end}}{{end}}{{end}} }
 		{{- if hasComputedRefreshValueInKeys .Attributes}}
-		emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}} }
+		emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{responseKey .}}", {{end}}{{end}} }
 		{{- end}}
 
 		var r gjson.Result
@@ -1050,26 +1052,26 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 
 		{{- range .Attributes}}
 		{{- if and .WriteOnly .ExcludeTest (eq .Type "Bool") }}
-		if value := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
+		if value := r.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "value" .}}{{else}}value.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 		} else {{if .DefaultValue}}if data.{{$list}}[i].{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 			data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Value(false)
 		}		
 		{{- else if and (not .Value) (not .WriteOnly) (not .WoVersion) (not .Reference)}}
 		{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-		if value := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && value.String() != ""{{end}} && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
+		if value := r.Get("{{responseKey .}}"); value.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && value.String() != ""{{end}} && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "value" .}}{{else}}value.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 		} else {{if .DefaultValue}}if data.{{$list}}[i].{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 			data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Null()
 		}
 		{{- else if isListSet .}}
-		if value := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
+		if value := r.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(value.Array())
 		} else {
 			data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 		}
 		{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-		if value := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
+		if value := r.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{toGoName .TfName}} = helpers.GetStringMap(value.Map())
 		} else {
 			data.{{$list}}[i].{{toGoName .TfName}} = types.MapNull(types.StringType)
@@ -1078,21 +1080,21 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 		{{- $clist := (toGoName .TfName)}}
 		for ci := range data.{{$list}}[i].{{toGoName .TfName}} {
 			{{- if and (isNestedListSet .) (eq .MaxList 1)}}
-			values := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").Array()
+			values := r.Get("{{responseKey .}}").Array()
 			if len(values) != 1 {
 				data.{{$list}}[i].{{$clist}} = nil
 				break
 			}
 			cr := values[0]
 			{{- else}}
-			keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}}{{end}} }
+			keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{responseKey .}}", {{end}}{{end}}{{end}} }
 			keyValues := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if eq .Type "Int64"}}strconv.FormatInt(data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.ValueInt64(), 10), {{else if eq .Type "Bool"}}strconv.FormatBool(data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.ValueBool()), {{else if eq .Type "String"}}data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.Value{{.Type}}(), {{end}}{{end}}{{end}} }
 			{{- if hasComputedRefreshValueInKeys .Attributes}}
-			emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}} }
+			emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{responseKey .}}", {{end}}{{end}} }
 			{{- end}}
 
 			var cr gjson.Result
-			r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").ForEach(
+			r.Get("{{responseKey .}}").ForEach(
 				func(_, v gjson.Result) bool {
 					found := false
 					for ik := range keys {
@@ -1119,19 +1121,19 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 			{{- range .Attributes}}
 			{{- if and (not .Value) (not .WriteOnly) (not .WoVersion) (not .Reference)}}
 			{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-			if value := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && value.String() != ""{{end}} && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
+			if value := cr.Get("{{responseKey .}}"); value.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && value.String() != ""{{end}} && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
 				data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "value" .}}{{else}}value.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 			} else {{if .DefaultValue}}if data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 				data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.{{.Type}}Null()
 			}
 			{{- else if isListSet .}}
-			if value := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
+			if value := cr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
 				data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(value.Array())
 			} else {
 				data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 			}
 			{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-			if value := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
+			if value := cr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
 				data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = helpers.GetStringMap(value.Map())
 			} else {
 				data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.MapNull(types.StringType)
@@ -1140,21 +1142,21 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 			{{- $cclist := (toGoName .TfName)}}
 			for cci := range data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} {
 				{{- if and (isNestedListSet .) (eq .MaxList 1)}}
-				values := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").Array()
+				values := cr.Get("{{responseKey .}}").Array()
 				if len(values) != 1 {
 					data.{{$list}}[i].{{$clist}}[ci].{{$cclist}} = nil
 					break
 				}
 				ccr := values[0]
 				{{- else}}
-				keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}}{{end}} }
+				keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{responseKey .}}", {{end}}{{end}}{{end}} }
 				keyValues := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if eq .Type "Int64"}}strconv.FormatInt(data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.ValueInt64(), 10), {{else if eq .Type "Bool"}}strconv.FormatBool(data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.ValueBool()), {{else if eq .Type "String"}}data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.Value{{.Type}}(), {{end}}{{end}}{{end}} }
 				{{- if hasComputedRefreshValueInKeys .Attributes}}
-				emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}} }
+				emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{responseKey .}}", {{end}}{{end}} }
 				{{- end}}
 
 				var ccr gjson.Result
-				cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").ForEach(
+				cr.Get("{{responseKey .}}").ForEach(
 					func(_, v gjson.Result) bool {
 						found := false
 						for ik := range keys {
@@ -1181,19 +1183,19 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 				{{- range .Attributes}}
 				{{- if and (not .Value) (not .WriteOnly) (not .WoVersion) (not .Reference)}}
 				{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-				if value := ccr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && value.String() != ""{{end}} && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
+				if value := ccr.Get("{{responseKey .}}"); value.Exists(){{if and .NullOnEmpty (eq .Type "String")}} && value.String() != ""{{end}} && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
 					data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "value" .}}{{else}}value.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 				} else {{if .DefaultValue}}if data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 					data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.{{.Type}}Null()
 				}
 				{{- else if isListSet .}}
-				if value := ccr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
+				if value := ccr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
 					data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(value.Array())
 				} else {
 					data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 				}
 				{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-				if value := ccr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
+				if value := ccr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
 					data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = helpers.GetStringMap(value.Map())
 				} else {
 					data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.MapNull(types.StringType)
@@ -1225,7 +1227,13 @@ func (data *{{camelCase .Name}}) updateFromBody(ctx context.Context, res gjson.R
 	{{- end}}
 	{{- end}}
 	{{- end}}
-	{{- if $chunkElementName }} 
+	{{- if $chunkElementName }}
+	{{- if and $.Assignment (not $chunkIsNestedMap)}}
+	// keep a configured empty set empty instead of null, or "[]" in the config would never converge
+	if final == nil && data.{{toGoName $chunkElementName}} != nil {
+		final = []{{$name}}{{toGoName $chunkElementName}}{}
+	}
+	{{- end}} 
 	data.{{toGoName $chunkElementName}} = final
 	{{- end}}
 }
@@ -1279,7 +1287,7 @@ if value := res{{if .ModelName}}.Get("{{if .ResponseDataPath}}{{.ResponseDataPat
 			{{- if and (not .Value) (not .WriteOnly) (not .Reference) .Computed}}
 			{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
 			if mapItem.{{toGoName .TfName}}.IsUnknown() {
-				if fv := v.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); fv.Exists() {
+				if fv := v.Get("{{responseKey .}}"); fv.Exists() {
 					mapItem.{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "fv" .}}{{else}}fv.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 				} else {{if .DefaultValue}}if mapItem.{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 					mapItem.{{toGoName .TfName}} = types.{{.Type}}Null()
@@ -1305,10 +1313,10 @@ for i := range data.{{toGoName .TfName}} {
 	}
 	r := values[0]
 	{{- else}}
-	keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if not .Computed}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}}{{end}}{{end}} }
+	keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if not .Computed}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{responseKey .}}", {{end}}{{end}}{{end}}{{end}} }
 	keyValues := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if not .Computed}}{{if or .Id $noId}}{{if eq .Type "Int64"}}strconv.FormatInt(data.{{$list}}[i].{{toGoName .TfName}}.ValueInt64(), 10), {{else if eq .Type "Bool"}}strconv.FormatBool(data.{{$list}}[i].{{toGoName .TfName}}.ValueBool()), {{else if eq .Type "String"}}data.{{$list}}[i].{{toGoName .TfName}}.Value{{.Type}}(), {{end}}{{end}}{{end}}{{end}} }
 	{{- if hasComputedRefreshValueInKeys .Attributes}}
-	emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}} }
+	emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{responseKey .}}", {{end}}{{end}} }
 	{{- end}}
 
 	var r gjson.Result
@@ -1340,7 +1348,7 @@ for i := range data.{{toGoName .TfName}} {
 	{{- if and (not .Value) (not .WriteOnly) (not .Reference) .Computed}}
 	{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
 	if data.{{$list}}[i].{{toGoName .TfName}}.IsUnknown() {
-		if value := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
+		if value := r.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "value" .}}{{else}}value.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 		} else {{if .DefaultValue}}if data.{{$list}}[i].{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 			data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Null()
@@ -1350,13 +1358,13 @@ for i := range data.{{toGoName .TfName}} {
 		}
 	}
 	{{- else if isListSet .}}
-	if value := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
+	if value := r.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
 		data.{{$list}}[i].{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(value.Array())
 	} else {
 		data.{{$list}}[i].{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 	}
 	{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-	if value := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
+	if value := r.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{toGoName .TfName}}.IsNull() {
 		data.{{$list}}[i].{{toGoName .TfName}} = helpers.GetStringMap(value.Map())
 	} else {
 		data.{{$list}}[i].{{toGoName .TfName}} = types.MapNull(types.StringType)
@@ -1365,19 +1373,19 @@ for i := range data.{{toGoName .TfName}} {
 	{{- $clist := (toGoName .TfName)}}
 	for ci := range data.{{$list}}[i].{{toGoName .TfName}} {
 		{{- if and (isNestedListSet .) (eq .MaxList 1)}}
-		values := r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").Array()
+		values := r.Get("{{responseKey .}}").Array()
 		if len(values) != 1 {
 			data.{{$list}}[i].{{$clist}} = nil
 			break
 		}
 		cr := values[0]
 		{{- else}}
-		keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}}{{end}} }
+		keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{responseKey .}}", {{end}}{{end}}{{end}} }
 		keyValues := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if eq .Type "Int64"}}strconv.FormatInt(data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.ValueInt64(), 10), {{else if eq .Type "Bool"}}strconv.FormatBool(data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.ValueBool()), {{else if eq .Type "String"}}data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.Value{{.Type}}(), {{end}}{{end}}{{end}} }
-		emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}",{{end}}{{end}} }
+		emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{responseKey .}}",{{end}}{{end}} }
 
 		var cr gjson.Result
-		r.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").ForEach(
+		r.Get("{{responseKey .}}").ForEach(
 			func(_, v gjson.Result) bool {
 				found := false
 				for ik := range keys {
@@ -1400,19 +1408,19 @@ for i := range data.{{toGoName .TfName}} {
 		{{- range .Attributes}}
 		{{- if and (not .Value) (not .WriteOnly) (not .Reference)}}
 		{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-		if value := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
+		if value := cr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "value" .}}{{else}}value.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 		} else {{if .DefaultValue}}if data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 			data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.{{.Type}}Null()
 		}
 		{{- else if isListSet .}}
-		if value := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
+		if value := cr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(value.Array())
 		} else {
 			data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 		}
 		{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-		if value := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
+		if value := cr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}}.IsNull() {
 			data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = helpers.GetStringMap(value.Map())
 		} else {
 			data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} = types.MapNull(types.StringType)
@@ -1421,21 +1429,21 @@ for i := range data.{{toGoName .TfName}} {
 		{{- $cclist := (toGoName .TfName)}}
 		for cci := range data.{{$list}}[i].{{$clist}}[ci].{{toGoName .TfName}} {
 			{{- if and (isNestedListSet .) (eq .MaxList 1)}}
-			values := cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").Array()
+			values := cr.Get("{{responseKey .}}").Array()
 			if len(values) != 1 {
 				data.{{$list}}[i].{{$clist}}[ci].{{$cclist}} = nil
 				break
 			}
 			ccr := values[0]
 			{{- else}}
-			keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}}{{end}} }
+			keys := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if or (eq .Type "Int64") (eq .Type "Bool") (eq .Type "String")}}"{{responseKey .}}", {{end}}{{end}}{{end}} }
 			keyValues := [...]string{ {{$noId := not (hasId .Attributes)}}{{range .Attributes}}{{if or .Id $noId}}{{if eq .Type "Int64"}}strconv.FormatInt(data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.ValueInt64(), 10), {{else if eq .Type "Bool"}}strconv.FormatBool(data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.ValueBool()), {{else if eq .Type "String"}}data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.Value{{.Type}}(), {{end}}{{end}}{{end}} }
 			{{- if hasComputedRefreshValueInKeys .Attributes}}
-			emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}", {{end}}{{end}} }
+			emptyKeys := [...]string{ {{range .Attributes}}{{if .ComputedRefreshValue}}"{{responseKey .}}", {{end}}{{end}} }
 			{{- end}}
 
 			var ccr gjson.Result
-			cr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}").ForEach(
+			cr.Get("{{responseKey .}}").ForEach(
 				func(_, v gjson.Result) bool {
 					found := false
 					for ik := range keys {
@@ -1462,19 +1470,19 @@ for i := range data.{{toGoName .TfName}} {
 			{{- range .Attributes}}
 			{{- if and (not .Value) (not .WriteOnly) (not .Reference)}}
 			{{- if or (eq .Type "String") (eq .Type "Int64") (eq .Type "Float64") (eq .Type "Bool")}}
-			if value := ccr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
+			if value := ccr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
 				data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.{{.Type}}Value({{if eq .Type "Float64"}}{{floatReadExpr "value" .}}{{else}}value.{{if eq .Type "Int64"}}Int{{else}}{{.Type}}{{end}}(){{end}})
 			} else {{if .DefaultValue}}if data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.Value{{.Type}}() != {{if eq .Type "String"}}"{{end}}{{.DefaultValue}}{{if eq .Type "String"}}"{{end}} {{end}}{
 				data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.{{.Type}}Null()
 			}
 			{{- else if isListSet .}}
-			if value := ccr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
+			if value := ccr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
 				data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = helpers.Get{{.ElementType}}{{.Type}}(value.Array())
 			} else {
 				data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.{{.Type}}Null(types.{{.ElementType}}Type)
 			}
 			{{- else if and (eq .Type "Map") (not (isNestedMap .))}}
-			if value := ccr.Get("{{if .DataPath}}{{.DataPath}}.{{end}}{{.ModelName}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
+			if value := ccr.Get("{{responseKey .}}"); value.Exists() && !data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}}.IsNull() {
 				data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = helpers.GetStringMap(value.Map())
 			} else {
 				data.{{$list}}[i].{{$clist}}[ci].{{$cclist}}[cci].{{toGoName .TfName}} = types.MapNull(types.StringType)
