@@ -1,3 +1,7 @@
+## 0.6.11 (unreleased)
+
+- Fix `catalystcenter_device` destroy failing with `ResourceNotFound` when the device was already removed from the inventory
+
 ## 0.6.10
 
 - Add `catalystcenter_fabric_extended_node` resource to adopt the fabric membership of an extended node or policy extended node that Catalyst Center onboarded, and to remove it from the fabric on destroy. Creating it never writes to Catalyst Center

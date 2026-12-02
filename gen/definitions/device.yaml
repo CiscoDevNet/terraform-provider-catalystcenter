@@ -5,6 +5,7 @@ rest_endpoint: /dna/intent/api/v1/network-device
 put_no_id: true
 id_from_query_path: response
 import_no_id: true
+delete_ignore_error_codes: [ResourceNotFound]
 doc_category: Inventory
 attributes:
   - model_name: cliTransport
