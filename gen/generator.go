@@ -28,6 +28,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"text/template"
 	"unicode"
@@ -161,6 +162,8 @@ type YamlConfig struct {
 	GetBeforeDelete               bool                  `yaml:"get_before_delete"`
 	DeleteIgnoreErrorCodes        []string              `yaml:"delete_ignore_error_codes"`
 	CreateFailureListPath         string                `yaml:"create_failure_list_path"`
+	Assignment                    bool                  `yaml:"assignment"`
+	AssignmentDetachHook          bool                  `yaml:"assignment_detach_hook"`
 }
 
 type YamlConfigAttribute struct {
@@ -198,12 +201,12 @@ type YamlConfigAttribute struct {
 	WriteOnly                 bool                  `yaml:"write_only"`
 	WriteOnlyTF               bool                  `yaml:"write_only_tf"`
 	WriteOnlyTFNative         bool                  `yaml:"write_only_tf_native"` // Native schema write-only input without legacy or generated version companions.
-	WoVersion                 bool                  `yaml:"-"` // Internal: marks a generated "<attr>_wo_version" companion attribute (state-only rotation trigger)
-	CoexistingSecret          bool                  `yaml:"-"` // Internal: marks the legacy state-storing twin of a "<attr>_wo" write-only attribute
-	WoBaseName                string                `yaml:"-"` // Internal: on a "<attr>_wo" attribute, the name of its legacy twin
-	MutualExclusivityNote     string                `yaml:"-"` // Internal: documentation note carried by both halves of a write_only_tf pair
-	WoPairMandatory           bool                  `yaml:"-"` // Internal: on a legacy twin, whether the pair must supply the secret through one of its halves
-	WoPairHasVersion          bool                  `yaml:"-"` // Internal: on a legacy twin, whether a "_wo_version" companion was generated
+	WoVersion                 bool                  `yaml:"-"`                    // Internal: marks a generated "<attr>_wo_version" companion attribute (state-only rotation trigger)
+	CoexistingSecret          bool                  `yaml:"-"`                    // Internal: marks the legacy state-storing twin of a "<attr>_wo" write-only attribute
+	WoBaseName                string                `yaml:"-"`                    // Internal: on a "<attr>_wo" attribute, the name of its legacy twin
+	MutualExclusivityNote     string                `yaml:"-"`                    // Internal: documentation note carried by both halves of a write_only_tf pair
+	WoPairMandatory           bool                  `yaml:"-"`                    // Internal: on a legacy twin, whether the pair must supply the secret through one of its halves
+	WoPairHasVersion          bool                  `yaml:"-"`                    // Internal: on a legacy twin, whether a "_wo_version" companion was generated
 	CoexistenceNote           string                `yaml:"coexistence_note"`
 	ExcludeFromPut            bool                  `yaml:"exclude_from_put"`
 	ExcludeTest               bool                  `yaml:"exclude_test"`
@@ -883,6 +886,122 @@ func WriteOnlyTFParentLists(config YamlConfig) []YamlConfigAttribute {
 	return r
 }
 
+// AssignmentMembers returns the member list/set attribute of an "assignment" resource: the single
+// top-level List or Set attribute. validateAssignment guarantees it exists and is unique.
+func AssignmentMembers(config YamlConfig) YamlConfigAttribute {
+	for _, attr := range config.Attributes {
+		if attr.Type == "List" || attr.Type == "Set" {
+			return attr
+		}
+	}
+	return YamlConfigAttribute{}
+}
+
+// ResponseKey returns the gjson key a nested attribute is read from: response_model_name if set,
+// otherwise the request key (data_path + model_name). Top-level attributes use response_data_path.
+func ResponseKey(attr YamlConfigAttribute) string {
+	if attr.ResponseModelName != "" {
+		return attr.ResponseModelName
+	}
+	if attr.DataPath != "" {
+		return attr.DataPath + "." + attr.ModelName
+	}
+	return attr.ModelName
+}
+
+// validateAssignment checks the shape required by "assignment: true": exactly one top-level List/Set
+// (the members), either of strings or of objects with exactly one String "id: true" child, and a
+// String "id: true" reference attribute identifying the parent object.
+func validateAssignment(config YamlConfig) error {
+	if !config.Assignment {
+		if config.AssignmentDetachHook {
+			return fmt.Errorf("%s: assignment_detach_hook requires assignment: true", config.Name)
+		}
+		return nil
+	}
+	var members []YamlConfigAttribute
+	for _, attr := range config.Attributes {
+		if attr.Type == "List" || attr.Type == "Set" {
+			members = append(members, attr)
+		}
+	}
+	if len(members) != 1 {
+		return fmt.Errorf("%s: assignment requires exactly one top-level List/Set attribute, found %d", config.Name, len(members))
+	}
+	// the generated code takes the parent from the first "id: true" attribute (getId)
+	if parent := GetId(config.Attributes); !parent.Id || !parent.Reference || parent.Type != "String" {
+		return fmt.Errorf("%s: assignment requires the first id: true attribute to be a String with reference: true", config.Name)
+	}
+	if !strings.Contains(config.RestEndpoint, "%v") {
+		return fmt.Errorf("%s: assignment rest_endpoint must contain %%v for the parent ID", config.Name)
+	}
+	for key, endpoint := range map[string]string{"get_rest_endpoint": config.GetRestEndpoint,
+		"post_rest_endpoint": config.PostRestEndpoint, "delete_rest_endpoint": config.DeleteRestEndpoint} {
+		if endpoint != "" && !strings.Contains(endpoint, "%v") {
+			return fmt.Errorf("%s: assignment %s must contain %%v for the parent ID", config.Name, key)
+		}
+		if endpoint != "" && strings.Contains(endpoint, "?") {
+			return fmt.Errorf("%s: assignment %s must not contain a query string", config.Name, key)
+		}
+	}
+	if strings.Contains(config.RestEndpoint, "?") {
+		return fmt.Errorf("%s: assignment rest_endpoint must not contain a query string, use get_extra_query_params", config.Name)
+	}
+	if config.GetExtraQueryParams != "" && !strings.HasPrefix(config.GetExtraQueryParams, "?") {
+		return fmt.Errorf("%s: assignment get_extra_query_params must start with \"?\"", config.Name)
+	}
+	// options the assignment Create/Update/Delete do not implement
+	unsupported := map[string]bool{
+		"no_delete": config.NoDelete, "no_update": config.NoUpdate, "no_read": config.NoRead, "put_create": config.PutCreate,
+		"put_delete": config.PutDelete, "post_delete": config.PostDelete, "delete_no_id": config.DeleteNoId,
+		"delete_iterative": config.DeleteIterative, "no_wait": config.NoWait,
+		"allow_existing_on_create": config.AllowExistingOnCreate, "use_cache": config.UseCache,
+		"get_before_delete": config.GetBeforeDelete, "skip_delete_on_empty_id": config.SkipDeleteOnEmptyId,
+		"fail_create_on_empty_id":  config.FailCreateOnEmptyId,
+		"create_failure_list_path": config.CreateFailureListPath != "", "retry_on_error_codes": len(config.RetryOnErrorCodes) > 0,
+		"delete_id_query_param": config.DeleteIdQueryParam != "", "delete_body": config.DeleteBody != "",
+		"id_from_query_path": config.IdFromQueryPath != "", "id_path": config.IdPath != "",
+		"fallback_rest_endpoint": config.FallbackRestEndpoint != "", "put_rest_endpoint": config.PutRestEndpoint != "",
+	}
+	var bad []string
+	for key, set := range unsupported {
+		if set {
+			bad = append(bad, key)
+		}
+	}
+	if len(bad) > 0 {
+		sort.Strings(bad)
+		return fmt.Errorf("%s: options not supported with assignment: true: %s", config.Name, strings.Join(bad, ", "))
+	}
+	if members[0].MaxElementsInRootList != 0 {
+		return fmt.Errorf("%s: max_elements_in_root_list is not supported with assignment: true", config.Name)
+	}
+	m := members[0]
+	if m.ElementType == "String" {
+		return nil
+	}
+	if m.ElementType != "" {
+		return fmt.Errorf("%s: assignment members %q must be a String list/set or a nested list/set", config.Name, m.TfName)
+	}
+	var ids []YamlConfigAttribute
+	for _, c := range m.Attributes {
+		if c.Id {
+			ids = append(ids, c)
+		}
+	}
+	if len(ids) != 1 {
+		return fmt.Errorf("%s: assignment members %q need exactly one id: true child, found %d", config.Name, m.TfName, len(ids))
+	}
+	if ids[0].Type != "String" {
+		return fmt.Errorf("%s: assignment member id %q must be a String", config.Name, ids[0].TfName)
+	}
+	// updateFromBody drops vanished members by checking the "Id" field of each row
+	if ids[0].TfName != "id" {
+		return fmt.Errorf("%s: assignment member id must have tf_name \"id\", got %q", config.Name, ids[0].TfName)
+	}
+	return nil
+}
+
 // Map of templating functions
 var functions = template.FuncMap{
 	"toGoName":                           ToGoName,
@@ -936,6 +1055,8 @@ var functions = template.FuncMap{
 	"coexistingSecretChildren":           CoexistingSecretChildren,
 	"coexistingSecretParentLists":        CoexistingSecretParentLists,
 	"getIfUnsetOnUpdateAttributes":       GetIfUnsetOnUpdateAttributes,
+	"assignmentMembers":                  AssignmentMembers,
+	"responseKey":                        ResponseKey,
 }
 
 func augmentAttribute(attr *YamlConfigAttribute) {
@@ -975,6 +1096,9 @@ func augmentConfig(config *YamlConfig) {
 		augmentAttribute(&config.Attributes[ia])
 	}
 	validateIgnoreExtraResponseValues(config.Attributes)
+	if err := validateAssignment(*config); err != nil {
+		log.Fatal(err)
+	}
 	// For each top-level attribute marked write_only_tf, rename it to "<tf_name>_wo"
 	// (the Terraform-core write-only attribute) and inject a companion
 	// "<tf_name>_wo_version" (Int64, Optional) that IS stored in state and drives
@@ -1203,7 +1327,10 @@ func renderTemplate(templatePath, outputPath string, config interface{}) {
 	existingFile, err := os.Open(outputPath)
 	if err != nil {
 		os.MkdirAll(filepath.Dir(outputFile), 0755)
-	} else if strings.HasSuffix(templatePath, ".go") {
+	} else {
+		defer existingFile.Close()
+	}
+	if err == nil && strings.HasSuffix(templatePath, ".go") {
 		existingScanner := bufio.NewScanner(existingFile)
 		var newContent string
 		currentSectionName := ""
@@ -1234,6 +1361,7 @@ func renderTemplate(templatePath, outputPath string, config interface{}) {
 	if err != nil {
 		log.Fatalf("Error creating output file: %v", err)
 	}
+	defer f.Close()
 	f.Write(output.Bytes())
 }
 

@@ -3,10 +3,10 @@ name: Assign Devices to Tag
 rest_endpoint: /dna/intent/api/v1/tag/%v/member
 get_extra_query_params: '?memberType=networkdevice'
 get_no_id: true
-# Manual updates in Update and Delete function to handle removal of devices from tag in resource file, and fromBody, updateFromBody functions in model file
 res_description: 'This resource is responsible for assigning devices to a specified tag during creation
   and removing the device from the tag during destroy operation.'
 post_update: true
+assignment: true
 import_no_id: true
 data_source_no_id: true
 skip_minimum_test: true
@@ -20,6 +20,7 @@ attributes:
     example: ea505070-6bb8-493f-bff0-8058e8e03ee5
     test_value: catalystcenter_tag.test.id
   - model_name: networkdevice
+    response_data_path: response.#.instanceUuid
     tf_name: device_ids
     type: Set
     element_type: String

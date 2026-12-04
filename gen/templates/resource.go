@@ -668,6 +668,127 @@ func (r *{{camelCase .Name}}Resource) ValidateConfig(ctx context.Context, req re
 // End of section. //template:end model
 
 // Section below is generated&owned by "gen/generator.go". //template:begin create
+{{- if .Assignment}}
+{{- $m := assignmentMembers .}}
+{{- $mGo := toGoName $m.TfName}}
+{{- $mId := getId $m.Attributes}}
+{{- $pId := getId .Attributes}}
+{{- if .Mutex}}
+
+// {{camelCase .Name}}AssignmentMutex serializes all Create/Update/Delete operations of this resource type, so a
+// detach of one instance cannot interleave with an attach of another on the same parent object. Writes also pass
+// cc.UseMutex, which serializes them with every other resource that sets "mutex: true".
+var {{camelCase .Name}}AssignmentMutex sync.Mutex
+{{- end}}
+
+// memberIds returns the non-null member IDs of "{{$m.TfName}}".
+func (r *{{camelCase .Name}}Resource) memberIds(ctx context.Context, data {{camelCase .Name}}) []string {
+	var ids []string
+	{{- if isStringListSet $m}}
+	if !data.{{$mGo}}.IsNull() && !data.{{$mGo}}.IsUnknown() {
+		data.{{$mGo}}.ElementsAs(ctx, &ids, false)
+	}
+	{{- else}}
+	for _, item := range data.{{$mGo}} {
+		if !item.{{toGoName $mId.TfName}}.IsNull() && !item.{{toGoName $mId.TfName}}.IsUnknown() {
+			ids = append(ids, item.{{toGoName $mId.TfName}}.ValueString())
+		}
+	}
+	{{- end}}
+	return ids
+}
+
+// withMembers returns a copy of data whose "{{$m.TfName}}" only holds the given member IDs.
+func (r *{{camelCase .Name}}Resource) withMembers(ctx context.Context, data {{camelCase .Name}}, ids []string) {{camelCase .Name}} {
+	{{- if isStringListSet $m}}
+	data.{{$mGo}}, _ = types.{{if eq $m.Type "Set"}}Set{{else}}List{{end}}ValueFrom(ctx, types.StringType, ids)
+	{{- else}}
+	keep := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		keep[id] = struct{}{}
+	}
+	var items []{{camelCase .Name}}{{$mGo}}
+	for _, item := range data.{{$mGo}} {
+		if _, ok := keep[item.{{toGoName $mId.TfName}}.ValueString()]; ok {
+			items = append(items, item)
+		}
+	}
+	data.{{$mGo}} = items
+	{{- end}}
+	return data
+}
+
+// attachedMemberIds returns the member IDs currently assigned on the controller.
+func (r *{{camelCase .Name}}Resource) attachedMemberIds(ctx context.Context, data {{camelCase .Name}}) (map[string]struct{}, error) {
+	res, err := r.client.Get({{if .GetRestEndpoint}}data.getPathGet(){{else}}data.getPath(){{end}}{{if .GetExtraQueryParams}} + "{{.GetExtraQueryParams}}"{{end}})
+	if err != nil && strings.Contains(err.Error(), "StatusCode 404") {
+		return map[string]struct{}{}, nil // a parent without members may answer 404
+	} else if err != nil {
+		return nil, fmt.Errorf("%s, %s", err, res.String())
+	}
+	current := {{camelCase .Name}}{ {{toGoName $pId.TfName}}: data.{{toGoName $pId.TfName}} }
+	current.fromBody(ctx, res)
+	ids := map[string]struct{}{}
+	for _, id := range r.memberIds(ctx, current) {
+		ids[id] = struct{}{}
+	}
+	return ids, nil
+}
+
+// attachMembers assigns every planned member that is not assigned on the controller yet. Members that are
+// already assigned are never sent again, as some APIs reject re-assigning them.
+func (r *{{camelCase .Name}}Resource) attachMembers(ctx context.Context, plan {{camelCase .Name}}) error {
+	attached, err := r.attachedMemberIds(ctx, plan)
+	if err != nil {
+		return err
+	}
+	var missing []string
+	for _, id := range r.memberIds(ctx, plan) {
+		if _, ok := attached[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	body := r.withMembers(ctx, plan, missing).toBody(ctx, {{camelCase .Name}}{})
+	res, err := r.client.Post({{if .PostRestEndpoint}}plan.getPathPost(){{else}}plan.getPath(){{end}}, body{{- if .MaxAsyncWaitTime }}, func(r *cc.Req) { r.MaxAsyncWaitTime={{.MaxAsyncWaitTime}} }{{end}}{{- if .Mutex }}, cc.UseMutex{{- end}})
+	if err != nil {
+		return fmt.Errorf("%s, %s", err, res.String())
+	}
+	return nil
+}
+
+func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	applyProviderMeta(r.client, ctx, req.ProviderMeta)
+	var plan {{camelCase .Name}}
+
+	// Read plan
+	diags := req.Plan.Get(ctx, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Create", plan.Id.ValueString()))
+	{{- if .Mutex}}
+
+	{{camelCase .Name}}AssignmentMutex.Lock()
+	defer {{camelCase .Name}}AssignmentMutex.Unlock()
+	{{- end}}
+
+	if err := r.attachMembers(ctx, plan); err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (POST), got error: %s", err))
+		return
+	}
+	plan.Id = types.StringValue(fmt.Sprint(plan.{{toGoName $pId.TfName}}.ValueString()))
+
+	tflog.Debug(ctx, fmt.Sprintf("%s: Create finished successfully", plan.Id.ValueString()))
+
+	diags = resp.State.Set(ctx, &plan)
+	resp.Diagnostics.Append(diags...)
+}
+{{- else}}
 func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan {{camelCase .Name}}
@@ -1086,6 +1207,7 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 }
+{{- end}}
 // End of section. //template:end create
 
 // Section below is generated&owned by "gen/generator.go". //template:begin read
@@ -1163,8 +1285,14 @@ func (r *{{camelCase .Name}}Resource) Read(ctx context.Context, req resource.Rea
 	}
 	{{- end}}
 
+	{{if .Assignment -}}
+	// Import (no ID yet) reads every member; afterwards only managed members are refreshed. An emptied member set
+	// must not switch back to the import path, or members attached outside Terraform would be adopted and removed.
+	if state.Id.IsNull() {
+	{{- else -}}
 	// If every attribute is set to null we are dealing with an import operation and therefore reading all attributes
 	if state.isNull(ctx, res) {
+	{{- end}}
 		state.fromBody(ctx, res)
 	} else {
 		state.updateFromBody(ctx, res)
@@ -1179,6 +1307,58 @@ func (r *{{camelCase .Name}}Resource) Read(ctx context.Context, req resource.Rea
 // End of section. //template:end read
 
 // Section below is generated&owned by "gen/generator.go". //template:begin update
+{{- if .Assignment}}
+
+func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	applyProviderMeta(r.client, ctx, req.ProviderMeta)
+	var plan, state {{camelCase .Name}}
+
+	// Read plan
+	diags := req.Plan.Get(ctx, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// Read state
+	diags = req.State.Get(ctx, &state)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Update", plan.Id.ValueString()))
+	{{- if .Mutex}}
+
+	{{camelCase .Name}}AssignmentMutex.Lock()
+	defer {{camelCase .Name}}AssignmentMutex.Unlock()
+	{{- end}}
+
+	// Detach members that are in state but no longer in the plan
+	planIds := map[string]struct{}{}
+	for _, id := range r.memberIds(ctx, plan) {
+		planIds[id] = struct{}{}
+	}
+	for _, id := range r.memberIds(ctx, state) {
+		if _, ok := planIds[id]; !ok {
+			if err := r.detachMember(ctx, state, id); err != nil {
+				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to remove member %s (DELETE), got error: %s", id, err))
+				return
+			}
+		}
+	}
+
+	// Attach planned members that are not assigned on the controller
+	if err := r.attachMembers(ctx, plan); err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (POST), got error: %s", err))
+		return
+	}
+
+	tflog.Debug(ctx, fmt.Sprintf("%s: Update finished successfully", plan.Id.ValueString()))
+
+	diags = resp.State.Set(ctx, &plan)
+	resp.Diagnostics.Append(diags...)
+}
+{{- else}}
 func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan, state {{camelCase .Name}}
@@ -2002,9 +2182,53 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 }
+{{- end}}
 // End of section. //template:end update
 
 // Section below is generated&owned by "gen/generator.go". //template:begin delete
+{{- if .Assignment}}
+{{- if not .AssignmentDetachHook}}
+
+// detachMember removes one member from the parent object; a member that is already gone is not an error.
+func (r *{{camelCase .Name}}Resource) detachMember(ctx context.Context, state {{camelCase .Name}}, memberId string) error {
+	res, err := r.client.Delete({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}} + "/" + url.PathEscape(memberId){{- if .MaxAsyncWaitTime }}, func(r *cc.Req) { r.MaxAsyncWaitTime={{.MaxAsyncWaitTime}} }{{end}}{{- if .Mutex }}, cc.UseMutex{{- end}})
+	if err != nil && !strings.Contains(err.Error(), "StatusCode 404"){{range .DeleteIgnoreErrorCodes}} && res.Get("response.errorCode").String() != "{{.}}"{{end}} {
+		return fmt.Errorf("%s, %s", err, res.String())
+	}
+	return nil
+}
+{{- end}}
+
+func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	applyProviderMeta(r.client, ctx, req.ProviderMeta)
+	var state {{camelCase .Name}}
+
+	// Read state
+	diags := req.State.Get(ctx, &state)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
+	{{- if .Mutex}}
+
+	{{camelCase .Name}}AssignmentMutex.Lock()
+	defer {{camelCase .Name}}AssignmentMutex.Unlock()
+	{{- end}}
+
+	for _, id := range r.memberIds(ctx, state) {
+		if err := r.detachMember(ctx, state, id); err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to remove member %s (DELETE), got error: %s", id, err))
+			return
+		}
+	}
+
+	tflog.Debug(ctx, fmt.Sprintf("%s: Delete finished successfully", state.Id.ValueString()))
+
+	resp.State.RemoveResource(ctx)
+}
+{{- else}}
 func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var state {{camelCase .Name}}
@@ -2210,6 +2434,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 
 	resp.State.RemoveResource(ctx)
 }
+{{- end}}
 // End of section. //template:end delete
 
 // Section below is generated&owned by "gen/generator.go". //template:begin import
