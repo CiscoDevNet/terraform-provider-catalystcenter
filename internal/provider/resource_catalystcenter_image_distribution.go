@@ -27,7 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	cc "github.com/netascode/go-catalystcenter"
 )
@@ -96,6 +96,7 @@ func (r *ImageDistributionResource) Configure(_ context.Context, req resource.Co
 
 // End of section. //template:end model
 
+// Section below is generated&owned by "gen/generator.go". //template:begin create
 func (r *ImageDistributionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan ImageDistribution
@@ -115,17 +116,18 @@ func (r *ImageDistributionResource) Create(ctx context.Context, req resource.Cre
 	params := ""
 	res, err := r.client.Post(plan.getPath()+params, body, func(r *cc.Req) { r.MaxAsyncWaitTime = 600 })
 	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (POST), got error: %s, %s", err, res.String()))
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to configure object (%s), got error: %s, %s", "POST", err, res.String()))
 		return
 	}
+	plan.Id = types.StringValue(plan.DeviceUuid.ValueString() + "--" + plan.ImageUuid.ValueString())
 
-	compositeId := plan.DeviceUuid.ValueString() + "--" + plan.ImageUuid.ValueString()
-	plan.Id = basetypes.NewStringPointerValue(&compositeId)
 	tflog.Debug(ctx, fmt.Sprintf("%s: Create finished successfully", plan.Id.ValueString()))
 
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 }
+
+// End of section. //template:end create
 
 // Section below is generated&owned by "gen/generator.go". //template:begin read
 func (r *ImageDistributionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

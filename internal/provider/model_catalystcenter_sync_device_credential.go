@@ -135,6 +135,9 @@ func (data *SyncDeviceCredential) updateFromBody(ctx context.Context, res gjson.
 
 // Section below is generated&owned by "gen/generator.go". //template:begin isNull
 func (data *SyncDeviceCredential) isNull(ctx context.Context, res gjson.Result) bool {
+	if !data.SiteId.IsNull() {
+		return false
+	}
 	if !data.DeviceCredentialId.IsNull() {
 		return false
 	}

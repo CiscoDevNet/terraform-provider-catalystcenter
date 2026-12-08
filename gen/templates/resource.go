@@ -923,7 +923,9 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 
 
 	{{- /* Check if id can be resolved directly from response */}}
-	{{- if .IdPath}}
+	{{- if .CompositeIdAttributes}}
+	plan.Id = types.StringValue({{compositeIdExpr . "plan"}})
+	{{- else if .IdPath}}
 	plan.Id = types.StringValue(res.Get("{{.IdPath}}").String())
 	{{- /* Check if we need an extra query to resolve the id */}}
 	{{- else if and .IdFromQueryPath (not .IdFromAttribute)}}

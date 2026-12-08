@@ -14,6 +14,9 @@ no_update: true
 no_delete: true
 no_import: true
 no_read: true
+max_async_wait_time: 600
+composite_id_attributes: [device_uuid, image_uuid]
+composite_id_separator: '--'
 doc_category: Software Image Management (SWIM)
 test_tags: [IMAGE_DISTRIBUTION]
 attributes:
