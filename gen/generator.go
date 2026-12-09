@@ -163,6 +163,8 @@ type YamlConfig struct {
 	FailCreateOnEmptyId           bool                  `yaml:"fail_create_on_empty_id"`
 	GetBeforeDelete               bool                  `yaml:"get_before_delete"`
 	DeleteIgnoreErrorCodes        []string              `yaml:"delete_ignore_error_codes"`
+	DeleteAcceptedStatusCodes     *[]int                `yaml:"delete_accepted_status_codes"`
+	DeleteFailOnNcnd              bool                  `yaml:"delete_fail_on_ncnd"`
 	CreateFailureListPath         string                `yaml:"create_failure_list_path"`
 }
 
@@ -940,6 +942,7 @@ var functions = template.FuncMap{
 	"coexistingSecretParentLists":        CoexistingSecretParentLists,
 	"getIfUnsetOnUpdateAttributes":       GetIfUnsetOnUpdateAttributes,
 	"compositeIdExpr":                    CompositeIdExpr,
+	"deleteErrorCondition":               DeleteErrorCondition,
 }
 
 func augmentAttribute(attr *YamlConfigAttribute) {
@@ -980,6 +983,7 @@ func augmentConfig(config *YamlConfig) {
 	}
 	validateIgnoreExtraResponseValues(config.Attributes)
 	validateCompositeId(*config)
+	validateDeletePolicy(*config)
 	// For each top-level attribute marked write_only_tf, rename it to "<tf_name>_wo"
 	// (the Terraform-core write-only attribute) and inject a companion
 	// "<tf_name>_wo_version" (Int64, Optional) that IS stored in state and drives
@@ -1074,6 +1078,54 @@ func CompositeIdExpr(config YamlConfig, source string) string {
 		}
 	}
 	return strings.Join(parts, " + ")
+}
+
+// defaultDeleteAcceptedStatusCodes are the HTTP statuses a generated Delete
+// treats as "already gone" when delete_accepted_status_codes is not set.
+var defaultDeleteAcceptedStatusCodes = []int{404}
+
+// validateDeletePolicy checks delete_accepted_status_codes / delete_fail_on_ncnd.
+// Both only change how the single Delete request's error is classified, so they
+// need a generated Delete that ends in that classification.
+func validateDeletePolicy(config YamlConfig) {
+	fail := func(format string, args ...interface{}) {
+		panic(fmt.Sprintf("%s: %s", config.Name, fmt.Sprintf(format, args...)))
+	}
+	if config.DeleteAcceptedStatusCodes != nil {
+		if config.NoDelete || config.DeleteIterative {
+			fail("delete_accepted_status_codes cannot be combined with no_delete or delete_iterative")
+		}
+		seen := map[int]bool{}
+		for _, code := range *config.DeleteAcceptedStatusCodes {
+			if code < 400 || code > 599 {
+				fail("delete_accepted_status_codes: %d is not an HTTP error status (400-599)", code)
+			}
+			if seen[code] {
+				fail("delete_accepted_status_codes: %d is listed twice", code)
+			}
+			seen[code] = true
+		}
+	}
+	if config.DeleteFailOnNcnd {
+		if config.NoDelete || !(config.PutDelete || config.PostDelete) {
+			fail("delete_fail_on_ncnd requires put_delete or post_delete (only those warn on NCND errors)")
+		}
+	}
+}
+
+// Templating helper function to build the Go condition under which the Delete
+// request error fails the operation: any error except the accepted HTTP statuses
+// (delete_accepted_status_codes, default 404; an empty list accepts none).
+func DeleteErrorCondition(config YamlConfig) string {
+	codes := defaultDeleteAcceptedStatusCodes
+	if config.DeleteAcceptedStatusCodes != nil {
+		codes = *config.DeleteAcceptedStatusCodes
+	}
+	condition := "err != nil"
+	for _, code := range codes {
+		condition += fmt.Sprintf(" && !strings.Contains(err.Error(), \"StatusCode %d\")", code)
+	}
+	return condition
 }
 
 // validateIgnoreExtraResponseValues rejects the flag on anything other than a

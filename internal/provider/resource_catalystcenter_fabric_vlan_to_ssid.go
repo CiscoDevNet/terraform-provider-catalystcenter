@@ -228,6 +228,7 @@ func (r *FabricVLANToSSIDResource) Update(ctx context.Context, req resource.Upda
 
 // End of section. //template:end update
 
+// Section below is generated&owned by "gen/generator.go". //template:begin delete
 func (r *FabricVLANToSSIDResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var state FabricVLANToSSID
@@ -240,10 +241,9 @@ func (r *FabricVLANToSSIDResource) Delete(ctx context.Context, req resource.Dele
 	}
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
-	body := "[]" // Empty body
-	res, err := r.client.Put(state.getPath(), body, cc.UseMutex)
+	res, err := r.client.Put(state.getPath(), `[]`, cc.UseMutex)
 	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (DELETE), got error: %s, %s", err, res.String()))
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (%s), got error: %s, %s", "PUT", err, res.String()))
 		return
 	}
 
@@ -251,6 +251,8 @@ func (r *FabricVLANToSSIDResource) Delete(ctx context.Context, req resource.Dele
 
 	resp.State.RemoveResource(ctx)
 }
+
+// End of section. //template:end delete
 
 // Section below is generated&owned by "gen/generator.go". //template:begin import
 func (r *FabricVLANToSSIDResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

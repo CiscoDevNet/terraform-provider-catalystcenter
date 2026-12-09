@@ -2080,8 +2080,8 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 		}
 	}
 	{{- end}}
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
-	{{- if or .PutDelete .PostDelete}}
+	if {{deleteErrorCondition .}} {
+	{{- if not .DeleteFailOnNcnd}}
 		errorCode := res.Get("response.errorCode").String()
 		if strings.HasPrefix(errorCode, "NCND") {
 			// Log a warning and continue execution when NCND**** error is detected
@@ -2092,7 +2092,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 			return
 		}
 	{{- else}}
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (PUT), got error: %s, %s", err, res.String()))
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (%s), got error: %s, %s", "{{if .PostDelete}}POST{{else}}PUT{{end}}", err, res.String()))
 		return
 	{{- end}}
 	}
@@ -2187,7 +2187,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 	{{- end}}
 	{{- end}}
 	{{- if not .DeleteIterative }}
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404"){{range .DeleteIgnoreErrorCodes}} && res.Get("response.errorCode").String() != "{{.}}"{{end}} {
+	if {{deleteErrorCondition .}}{{range .DeleteIgnoreErrorCodes}} && res.Get("response.errorCode").String() != "{{.}}"{{end}} {
 	{{- if .DeviceUnreachabilityWarning}}
 		errorCode := res.Get("response.errorCode").String()
 		failureReason := res.Get("response.failureReason").String()
