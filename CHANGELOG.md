@@ -1,7 +1,6 @@
 ## 0.6.11 (unreleased)
 
 - Fix `catalystcenter_device` destroy failing with `ResourceNotFound` when the device was already removed from the inventory
-- Detect HTTP error status codes with the typed `HTTPError` of `go-catalystcenter` instead of matching the error message
 
 ## 0.6.10
 

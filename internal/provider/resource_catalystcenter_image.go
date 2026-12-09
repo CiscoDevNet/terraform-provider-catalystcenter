@@ -280,7 +280,7 @@ func (r *ImageResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	params := ""
 	params += "?name=" + url.QueryEscape(state.Name.ValueString())
 	res, err := r.client.Get("/dna/intent/api/v1/images" + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -345,7 +345,7 @@ func (r *ImageResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 	res, err := r.client.Delete(state.getPathDelete() + "/" + url.QueryEscape(state.Id.ValueString()))
-	if err != nil && !httpStatusIs(err, 404) {
+	if err != nil && !helpers.HTTPStatusIs(err, 404) {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (DELETE), got error: %s, %s", err, res.String()))
 		return
 	}

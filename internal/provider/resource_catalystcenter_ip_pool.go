@@ -159,7 +159,7 @@ func (r *IPPoolResource) Create(ctx context.Context, req resource.CreateRequest,
 		if r.AllowExistingOnCreate {
 			tflog.Info(ctx, fmt.Sprintf("Failed to configure object (%s), got error: %s, %s. allow_existing_on_create is true, beginning update", "POST", err, res.String()))
 		} else {
-			if httpStatusIs(err, 404) {
+			if helpers.HTTPStatusIs(err, 404) {
 				res, err = r.client.Post(plan.getFallbackPath()+params, body)
 			}
 			// Check if error persists after fallback attempt
@@ -174,7 +174,7 @@ func (r *IPPoolResource) Create(ctx context.Context, req resource.CreateRequest,
 	res, err = r.client.Get(plan.getPath() + params)
 
 	// Try fallback endpoint if primary fails with 404 or 500
-	if err != nil && httpStatusIs(err, 404, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", plan.Id.ValueString()))
 		res, err = r.client.Get(plan.getFallbackPath() + params)
 		useFallback = true
@@ -228,11 +228,11 @@ func (r *IPPoolResource) Read(ctx context.Context, req resource.ReadRequest, res
 	res, err := r.ReadCache(ctx, req, state, params)
 
 	// Try fallback endpoint if primary fails with 404 or 500
-	if err != nil && httpStatusIs(err, 404, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", state.Id.ValueString()))
 		res, err = r.client.Get(state.getFallbackPath() + params)
 	}
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -314,7 +314,7 @@ func (r *IPPoolResource) Delete(ctx context.Context, req resource.DeleteRequest,
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 	res, err := r.client.Delete(state.getPath() + "/" + url.QueryEscape(state.Id.ValueString()))
-	if err != nil && !httpStatusIs(err, 404) {
+	if err != nil && !helpers.HTTPStatusIs(err, 404) {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (DELETE), got error: %s, %s", err, res.String()))
 		return
 	}

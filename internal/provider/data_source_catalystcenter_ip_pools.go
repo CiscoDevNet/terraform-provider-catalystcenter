@@ -22,6 +22,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/CiscoDevNet/terraform-provider-catalystcenter/internal/provider/helpers"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -128,7 +129,7 @@ func (d *IPPoolsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 
 	params := ""
 	res, err := d.client.Get(config.getPath() + params)
-	if err != nil && httpStatusIs(err, 404, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, "Primary endpoint returned 404 or 500, trying fallback endpoint")
 		res, err = d.client.Get(config.getFallbackPath() + params)
 	}

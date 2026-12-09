@@ -169,7 +169,7 @@ func (r *FabricVLANToSSIDResource) Read(ctx context.Context, req resource.ReadRe
 
 	params := ""
 	res, err := r.client.Get(state.getPath() + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {

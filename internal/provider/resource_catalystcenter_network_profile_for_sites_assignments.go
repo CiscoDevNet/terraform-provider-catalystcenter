@@ -152,7 +152,7 @@ func (r *NetworkProfileForSitesAssignmentsResource) Read(ctx context.Context, re
 	params := ""
 	params += "?limit=500"
 	res, err := r.client.Get(state.getPath() + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -231,7 +231,7 @@ func (r *NetworkProfileForSitesAssignmentsResource) Update(ctx context.Context, 
 	// Unassign sites that are not in the plan
 	for _, siteId := range siteIdsToDelete {
 		res, err := r.client.Delete(state.getPath() + "/" + url.PathEscape(siteId))
-		if err != nil && !httpStatusIs(err, 404) {
+		if err != nil && !helpers.HTTPStatusIs(err, 404) {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to unassign site %s (DELETE), got error: %s, %s", siteId, err, res.String()))
 			return
 		}
@@ -272,7 +272,7 @@ func (r *NetworkProfileForSitesAssignmentsResource) Delete(ctx context.Context, 
 		if !item.Id.IsNull() {
 			siteId := item.Id.ValueString()
 			res, err := r.client.Delete(state.getPath() + "/" + url.PathEscape(siteId))
-			if err != nil && !httpStatusIs(err, 404) {
+			if err != nil && !helpers.HTTPStatusIs(err, 404) {
 				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to unassign site %s (DELETE), got error: %s, %s", siteId, err, res.String()))
 				return
 			}

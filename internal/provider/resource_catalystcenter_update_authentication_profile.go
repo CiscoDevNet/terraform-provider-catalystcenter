@@ -237,7 +237,7 @@ func (r *UpdateAuthenticationProfileResource) Read(ctx context.Context, req reso
 	}
 
 	res, err := r.client.Get(state.getPath() + params)
-	if err != nil && httpStatusIs(err, 404) {
+	if err != nil && helpers.HTTPStatusIs(err, 404) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {

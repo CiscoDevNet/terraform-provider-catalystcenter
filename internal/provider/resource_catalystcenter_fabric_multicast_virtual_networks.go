@@ -266,7 +266,7 @@ func (r *FabricMulticastVirtualNetworksResource) Read(ctx context.Context, req r
 	params := ""
 	params += "?fabricId=" + url.QueryEscape(state.FabricId.ValueString())
 	res, err := r.client.Get(state.getPath() + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {

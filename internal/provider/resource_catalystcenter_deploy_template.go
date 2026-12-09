@@ -924,7 +924,7 @@ func deploymentStatusRetryable(err error) bool {
 	if !errors.As(err, &httpErr) {
 		return true
 	}
-	return httpStatusIs(err, 401, 408, 429, 502, 503, 504)
+	return helpers.HTTPStatusIs(err, 401, 408, 429, 502, 503, 504)
 }
 
 // secretTargetFailed resolves a secret_params entry to its target, which it may

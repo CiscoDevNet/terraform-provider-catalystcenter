@@ -281,7 +281,7 @@ func (r *AssignDeviceToSiteResource) Read(ctx context.Context, req resource.Read
 	params := ""
 	params += "?siteId=" + url.QueryEscape(state.SiteId.ValueString())
 	res, err := r.client.Get("/dna/intent/api/v1/networkDevices/assignedToSite" + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {

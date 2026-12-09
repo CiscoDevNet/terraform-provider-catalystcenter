@@ -167,7 +167,7 @@ func (r *ApplyPendingFabricEventsResource) Read(ctx context.Context, req resourc
 	params := ""
 	params += "?fabricId=" + url.QueryEscape(state.FabricId.ValueString())
 	res, err := r.client.Get("/dna/intent/api/v1/sda/pendingFabricEvents" + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {

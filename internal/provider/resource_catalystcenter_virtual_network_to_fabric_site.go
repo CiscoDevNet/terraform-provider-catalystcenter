@@ -222,7 +222,7 @@ func (r *VirtualNetworkToFabricSiteResource) Read(ctx context.Context, req resou
 	params += "?virtualNetworkName=" + url.QueryEscape(state.VirtualNetworkName.ValueString())
 	params += "&fabricId=" + url.QueryEscape(state.FabricSiteId.ValueString())
 	res, err := r.client.Get(state.getPath() + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -311,7 +311,7 @@ func (r *VirtualNetworkToFabricSiteResource) Delete(ctx context.Context, req res
 		params := ""
 		params += "?virtualNetworkName=" + url.QueryEscape(state.VirtualNetworkName.ValueString())
 		res, err := r.client.Get(state.getPath()+params, cc.UseMutex)
-		if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+		if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 			resp.State.RemoveResource(ctx)
 			return
 		} else if err != nil {
@@ -346,7 +346,7 @@ func (r *VirtualNetworkToFabricSiteResource) Delete(ctx context.Context, req res
 
 		params = "?virtualNetworkName=" + url.QueryEscape(state.VirtualNetworkName.ValueString())
 		res, err = r.client.Get(state.getPath()+params, cc.UseMutex)
-		if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+		if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 			resp.State.RemoveResource(ctx)
 			return
 		}

@@ -178,7 +178,7 @@ func (r *WirelessProfilePolicyTagResource) Read(ctx context.Context, req resourc
 
 	params := ""
 	res, err := r.client.Get(state.getPathGet() + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -257,7 +257,7 @@ func (r *WirelessProfilePolicyTagResource) Delete(ctx context.Context, req resou
 		return
 	}
 	res, err := r.client.Delete(state.getPathDelete(), cc.UseMutex)
-	if err != nil && !httpStatusIs(err, 404) {
+	if err != nil && !helpers.HTTPStatusIs(err, 404) {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (DELETE), got error: %s, %s", err, res.String()))
 		return
 	}

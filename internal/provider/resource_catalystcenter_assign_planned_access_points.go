@@ -151,7 +151,7 @@ func (r *AssignPlannedAccessPointsResource) Read(ctx context.Context, req resour
 
 	params := ""
 	res, err := r.client.Get(state.getPathGet() + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {

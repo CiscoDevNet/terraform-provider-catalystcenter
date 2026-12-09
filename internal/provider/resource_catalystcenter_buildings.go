@@ -287,7 +287,7 @@ func (r *BuildingsResource) Read(ctx context.Context, req resource.ReadRequest, 
 	// Get all buildings with type=building query parameter
 	params := "?type=building"
 	res, err := r.client.Get("/dna/intent/api/v1/sites" + params)
-	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -448,7 +448,7 @@ func (r *BuildingsResource) Update(ctx context.Context, req resource.UpdateReque
 			}
 			// Use individual site delete endpoint
 			res, err := r.client.Delete("/dna/intent/api/v1/site/" + url.QueryEscape(v.Id.ValueString()))
-			if err != nil && !httpStatusIs(err, 404) {
+			if err != nil && !helpers.HTTPStatusIs(err, 404) {
 				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (%s), got error: %s, %s", "DELETE", err, res.String()))
 				return
 			}
@@ -609,7 +609,7 @@ func (r *BuildingsResource) Delete(ctx context.Context, req resource.DeleteReque
 		res, err := r.client.Delete("/dna/intent/api/v1/site/" + url.QueryEscape(item.building.Id.ValueString()))
 		if err != nil {
 			// Ignore if already deleted (404 or NCGR10008 "does not exist")
-			if httpStatusIs(err, 404) ||
+			if helpers.HTTPStatusIs(err, 404) ||
 				strings.Contains(res.String(), "NCGR10008") ||
 				strings.Contains(res.String(), "does not exist") {
 				continue // Already deleted, skip
