@@ -28,6 +28,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/template"
 	"unicode"
@@ -130,6 +131,8 @@ type YamlConfig struct {
 	IdQueryRestEndpoint           string                `yaml:"id_query_rest_endpoint"`
 	IdQueryParam                  string                `yaml:"id_query_param"`
 	IdFromAttribute               bool                  `yaml:"id_from_attribute"`
+	CompositeIdAttributes         []string              `yaml:"composite_id_attributes"`
+	CompositeIdSeparator          string                `yaml:"composite_id_separator"`
 	DeviceUnreachabilityWarning   bool                  `yaml:"device_unreachability_warning"`
 	AllowExistingOnCreate         bool                  `yaml:"allow_existing_on_create"`
 	SkipUnmatchedRows             bool                  `yaml:"skip_unmatched_rows"`
@@ -160,6 +163,8 @@ type YamlConfig struct {
 	FailCreateOnEmptyId           bool                  `yaml:"fail_create_on_empty_id"`
 	GetBeforeDelete               bool                  `yaml:"get_before_delete"`
 	DeleteIgnoreErrorCodes        []string              `yaml:"delete_ignore_error_codes"`
+	DeleteAcceptedStatusCodes     *[]int                `yaml:"delete_accepted_status_codes"`
+	DeleteFailOnNcnd              bool                  `yaml:"delete_fail_on_ncnd"`
 	CreateFailureListPath         string                `yaml:"create_failure_list_path"`
 }
 
@@ -414,6 +419,94 @@ func GetMatchId(attributes []YamlConfigAttribute) YamlConfigAttribute {
 		}
 	}
 	return YamlConfigAttribute{}
+}
+
+// Templating helper function to return all top-level "match_id" attributes, in definition order.
+func GetMatchIds(attributes []YamlConfigAttribute) []YamlConfigAttribute {
+	var result []YamlConfigAttribute
+	for _, attr := range attributes {
+		if attr.MatchId {
+			result = append(result, attr)
+		}
+	}
+	return result
+}
+
+// matchIdValueExpr returns the Go expression formatting a match_id attribute of
+// "source" (e.g. plan) as the string it is compared with.
+func matchIdValueExpr(attr YamlConfigAttribute, source string) string {
+	value := source + "." + ToGoName(attr.TfName)
+	switch attr.Type {
+	case "Int64":
+		return "strconv.FormatInt(" + value + ".ValueInt64(), 10)"
+	case "Bool":
+		return "strconv.FormatBool(" + value + ".ValueBool())"
+	default:
+		return value + ".ValueString()"
+	}
+}
+
+// matchIdField returns the response field a match_id attribute is compared with.
+func matchIdField(attr YamlConfigAttribute) string {
+	if attr.ResponseModelName != "" {
+		return attr.ResponseModelName
+	}
+	return attr.ModelName
+}
+
+// Templating helper function to build the Go expression for the GJSON path that
+// selects all rows under id_from_query_path whose field equals the first
+// top-level "match_id" attribute of "source" (e.g. plan), for example:
+//
+//	"response.#(interfaceName==\"" + plan.InterfaceName.ValueString() + "\")#"
+func MatchIdsFilterExpr(config YamlConfig, source string) string {
+	prefix := config.IdFromQueryPath + "."
+	if config.IdFromQueryPath == "." {
+		prefix = ""
+	}
+	first := GetMatchIds(config.Attributes)[0]
+	return `"` + prefix + `#(` + matchIdField(first) + `==\"" + ` + matchIdValueExpr(first, source) + ` + "\")#"`
+}
+
+// Templating helper function to build the Go condition that a filtered row "row"
+// also matches the remaining "match_id" attributes of "source". Values are
+// compared as the text of the response value, for example:
+//
+//	v.Get("externalVlanId").String() == strconv.FormatInt(plan.ExternalVlanId.ValueInt64(), 10)
+func MatchIdsRowCondition(config YamlConfig, row, source string) string {
+	var parts []string
+	for _, attr := range GetMatchIds(config.Attributes)[1:] {
+		parts = append(parts, row+`.Get("`+matchIdField(attr)+`").String() == `+matchIdValueExpr(attr, source))
+	}
+	return strings.Join(parts, " && ")
+}
+
+// validateMatchIds checks a definition with more than one top-level match_id
+// attribute. Create then reads the ID from the first id_from_query_path row
+// matching all of them, so each must be a scalar whose value is in the plan.
+// A single match_id keeps its existing behaviour and is not checked here.
+func validateMatchIds(config YamlConfig) {
+	attrs := GetMatchIds(config.Attributes)
+	if len(attrs) < 2 {
+		return
+	}
+	fail := func(format string, args ...interface{}) {
+		panic(fmt.Sprintf("%s: multiple match_id attributes: %s", config.Name, fmt.Sprintf(format, args...)))
+	}
+	if config.IdFromQueryPath == "" {
+		fail("require id_from_query_path")
+	}
+	for _, attr := range attrs {
+		if attr.Type != "String" && attr.Type != "Int64" && attr.Type != "Bool" {
+			fail("%q has type %q; only String, Int64 and Bool are supported", attr.TfName, attr.Type)
+		}
+		if attr.Computed || attr.WriteOnly || attr.WriteOnlyTF || attr.WriteOnlyTFNative || attr.Value != "" {
+			fail("%q must be a configurable value that is in the plan (not computed, constant or write-only)", attr.TfName)
+		}
+		if attr.FallbackResponseModelName != "" {
+			fail("%q: fallback_response_model_name is only supported with a single match_id", attr.TfName)
+		}
+	}
 }
 
 // Templating helper function to return true if a top-level "match_id" attribute exists.
@@ -902,6 +995,9 @@ var functions = template.FuncMap{
 	"getId":                              GetId,
 	"getMatchId":                         GetMatchId,
 	"hasMatchId":                         HasMatchId,
+	"getMatchIds":                        GetMatchIds,
+	"matchIdsFilterExpr":                 MatchIdsFilterExpr,
+	"matchIdsRowCondition":               MatchIdsRowCondition,
 	"cacheFilterGjsonExpr":               CacheFilterGjsonExpr,
 	"hasCreateQueryPath":                 HasCreateQueryPath,
 	"getCreateQueryPath":                 GetCreateQueryPath,
@@ -936,6 +1032,8 @@ var functions = template.FuncMap{
 	"coexistingSecretChildren":           CoexistingSecretChildren,
 	"coexistingSecretParentLists":        CoexistingSecretParentLists,
 	"getIfUnsetOnUpdateAttributes":       GetIfUnsetOnUpdateAttributes,
+	"compositeIdExpr":                    CompositeIdExpr,
+	"deleteErrorCondition":               DeleteErrorCondition,
 }
 
 func augmentAttribute(attr *YamlConfigAttribute) {
@@ -975,6 +1073,9 @@ func augmentConfig(config *YamlConfig) {
 		augmentAttribute(&config.Attributes[ia])
 	}
 	validateIgnoreExtraResponseValues(config.Attributes)
+	validateCompositeId(*config)
+	validateDeletePolicy(*config)
+	validateMatchIds(*config)
 	// For each top-level attribute marked write_only_tf, rename it to "<tf_name>_wo"
 	// (the Terraform-core write-only attribute) and inject a companion
 	// "<tf_name>_wo_version" (Int64, Optional) that IS stored in state and drives
@@ -992,6 +1093,131 @@ func augmentConfig(config *YamlConfig) {
 			config.ResDescription = fmt.Sprintf("This resource can manage a %s.", config.Name)
 		}
 	}
+}
+
+// validateCompositeId checks composite_id_attributes / composite_id_separator.
+// The resource ID is the listed top-level attributes joined in order, so each
+// one must be a plain scalar known at plan time that forces replacement when it
+// changes (otherwise the stored ID would drift from the attributes). It must be
+// the only ID source, so the Create template has exactly one ID strategy.
+func validateCompositeId(config YamlConfig) {
+	if len(config.CompositeIdAttributes) == 0 {
+		if config.CompositeIdSeparator != "" {
+			panic(fmt.Sprintf("%s: composite_id_separator requires composite_id_attributes", config.Name))
+		}
+		return
+	}
+	fail := func(format string, args ...interface{}) {
+		panic(fmt.Sprintf("%s: composite_id_attributes: %s", config.Name, fmt.Sprintf(format, args...)))
+	}
+	if len(config.CompositeIdAttributes) < 2 {
+		fail("needs at least two attributes; mark a single attribute with id: true instead")
+	}
+	if config.CompositeIdSeparator == "" {
+		fail("composite_id_separator must be set")
+	}
+	if config.IdPath != "" || config.IdFromQueryPath != "" || config.IdFromAttribute || HasId(config.Attributes) {
+		fail("cannot be combined with id_path, id_from_query_path, id_from_attribute or an id: true attribute")
+	}
+	seen := map[string]bool{}
+	for _, name := range config.CompositeIdAttributes {
+		if seen[name] {
+			fail("%q is listed twice", name)
+		}
+		seen[name] = true
+		attr, ok := findTopLevelAttribute(config.Attributes, name)
+		if !ok {
+			fail("%q is not a top-level attribute tf_name", name)
+		}
+		if attr.Type != "String" && attr.Type != "Int64" && attr.Type != "Bool" {
+			fail("%q has type %q; only String, Int64 and Bool are supported", name, attr.Type)
+		}
+		if attr.Computed || attr.WriteOnly || attr.WriteOnlyTF || attr.WriteOnlyTFNative || attr.Value != "" {
+			fail("%q must be a configurable value that is stored in state (not computed, constant or write-only)", name)
+		}
+		if !attr.RequiresReplace {
+			fail("%q must set requires_replace so the ID cannot drift from the attribute", name)
+		}
+	}
+}
+
+func findTopLevelAttribute(attributes []YamlConfigAttribute, tfName string) (YamlConfigAttribute, bool) {
+	for _, attr := range attributes {
+		if attr.TfName == tfName {
+			return attr, true
+		}
+	}
+	return YamlConfigAttribute{}, false
+}
+
+// Templating helper function to build the Go expression joining the
+// composite_id_attributes of "source" (e.g. plan) with composite_id_separator.
+func CompositeIdExpr(config YamlConfig, source string) string {
+	parts := make([]string, 0, 2*len(config.CompositeIdAttributes))
+	for i, name := range config.CompositeIdAttributes {
+		if i > 0 {
+			parts = append(parts, strconv.Quote(config.CompositeIdSeparator))
+		}
+		attr, _ := findTopLevelAttribute(config.Attributes, name)
+		value := source + "." + ToGoName(attr.TfName)
+		switch attr.Type {
+		case "Int64":
+			parts = append(parts, "strconv.FormatInt("+value+".ValueInt64(), 10)")
+		case "Bool":
+			parts = append(parts, "strconv.FormatBool("+value+".ValueBool())")
+		default:
+			parts = append(parts, value+".ValueString()")
+		}
+	}
+	return strings.Join(parts, " + ")
+}
+
+// defaultDeleteAcceptedStatusCodes are the HTTP statuses a generated Delete
+// treats as "already gone" when delete_accepted_status_codes is not set.
+var defaultDeleteAcceptedStatusCodes = []int{404}
+
+// validateDeletePolicy checks delete_accepted_status_codes / delete_fail_on_ncnd.
+// Both only change how the single Delete request's error is classified, so they
+// need a generated Delete that ends in that classification.
+func validateDeletePolicy(config YamlConfig) {
+	fail := func(format string, args ...interface{}) {
+		panic(fmt.Sprintf("%s: %s", config.Name, fmt.Sprintf(format, args...)))
+	}
+	if config.DeleteAcceptedStatusCodes != nil {
+		if config.NoDelete || config.DeleteIterative {
+			fail("delete_accepted_status_codes cannot be combined with no_delete or delete_iterative")
+		}
+		seen := map[int]bool{}
+		for _, code := range *config.DeleteAcceptedStatusCodes {
+			if code < 400 || code > 599 {
+				fail("delete_accepted_status_codes: %d is not an HTTP error status (400-599)", code)
+			}
+			if seen[code] {
+				fail("delete_accepted_status_codes: %d is listed twice", code)
+			}
+			seen[code] = true
+		}
+	}
+	if config.DeleteFailOnNcnd {
+		if config.NoDelete || !(config.PutDelete || config.PostDelete) {
+			fail("delete_fail_on_ncnd requires put_delete or post_delete (only those warn on NCND errors)")
+		}
+	}
+}
+
+// Templating helper function to build the Go condition under which the Delete
+// request error fails the operation: any error except the accepted HTTP statuses
+// (delete_accepted_status_codes, default 404; an empty list accepts none).
+func DeleteErrorCondition(config YamlConfig) string {
+	codes := defaultDeleteAcceptedStatusCodes
+	if config.DeleteAcceptedStatusCodes != nil {
+		codes = *config.DeleteAcceptedStatusCodes
+	}
+	condition := "err != nil"
+	for _, code := range codes {
+		condition += fmt.Sprintf(" && !strings.Contains(err.Error(), \"StatusCode %d\")", code)
+	}
+	return condition
 }
 
 // validateIgnoreExtraResponseValues rejects the flag on anything other than a

@@ -107,9 +107,7 @@ func (r *SyncDeviceCredentialResource) Configure(_ context.Context, req resource
 
 // End of section. //template:end model
 
-// Manual override: composite ID of "<site_id>/<device_credential_id>" so that multiple
-// resources targeting the same site (one per credential type) get distinct Terraform IDs.
-// The framework's id_from_attribute path only supports a single id-marked attribute.
+// Section below is generated&owned by "gen/generator.go". //template:begin create
 func (r *SyncDeviceCredentialResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan SyncDeviceCredential
@@ -177,6 +175,8 @@ func (r *SyncDeviceCredentialResource) Create(ctx context.Context, req resource.
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 }
+
+// End of section. //template:end create
 
 // Section below is generated&owned by "gen/generator.go". //template:begin read
 func (r *SyncDeviceCredentialResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

@@ -34,6 +34,8 @@ id_from_query_path: str(required=False) # Specify path to ID container if ID is 
 id_from_query_path_attribute: str(required=False) # Specify attribute name of ID, only relevant if "id_from_query_path" option used, default is "id"
 id_query_param: str(required=False) # Query parameter used to specify the ID
 id_from_attribute: bool(required=False) # Set to true if the ID is derived from an attribute
+composite_id_attributes: list(str(), required=False) # Ordered tf_names of top-level scalar (String/Int64/Bool) requires_replace attributes whose values, joined by composite_id_separator, form the resource ID set on Create. Exclusive with id_path, id_from_query_path, id_from_attribute and id attributes
+composite_id_separator: str(required=False) # Separator placed between composite_id_attributes values (e.g. "/" or "--"); required with composite_id_attributes
 device_unreachability_warning: bool(required=False) # Set to true if a warning should be displayed for device unreachability instead of error
 put_id_include_path: str(required=False) # If PUT needs to have specific JSON path where ID should be inserted
 put_id_query_param: str(required=False) # If PUT needs to have specific query parameter where ID should be inserted
@@ -64,6 +66,8 @@ skip_delete_on_empty_id: bool(required=False) # If true, skip DELETE request whe
 fail_create_on_empty_id: bool(required=False) # If true, Create fails when the ID resolved after the create request is empty (object not found by the ID query), instead of storing a resource without ID in state
 get_before_delete: bool(required=False) # If true, perform GET request before DELETE to verify resource exists with exact ID match, preventing mass deletion from path traversal attacks
 delete_ignore_error_codes: list(str(), required=False) # List of Catalyst Center error codes (response.errorCode) returned by DELETE that mean the object is already gone; the resource is removed from state instead of failing
+delete_accepted_status_codes: list(int(), required=False) # HTTP status codes of the Delete request that mean the object is already gone; the resource is removed from state. Replaces the default [404] when set; an empty list accepts none, so every failed request keeps the resource in state
+delete_fail_on_ncnd: bool(required=False) # put_delete/post_delete only: fail Delete on an NCND-prefixed errorCode (keeping state) instead of the default warning that removes the resource
 create_failure_list_path: str(required=False) # Path of a list of rejected items in a successful create response (e.g. "failureList"); its entries are reported as a warning
 ---
 attribute:
@@ -78,7 +82,7 @@ attribute:
   fallback_response_data_path: str(required=False) # Path to the attribute in the fallback response model structure (if fallback endpoint returns different structure)
   put_data_path: str(required=False) # Path to the attribute in the put request
   id: bool(required=False) # Set to true if the attribute is part of the ID
-  match_id: bool(required=False) # Set to true if the attribute is used to identify the right element using "get_from_all" option
+  match_id: bool(required=False) # Set to true if the attribute is used to identify the right element using "get_from_all" option. With several top-level match_id attributes (String/Int64/Bool), Create takes the ID from the first "id_from_query_path" row matching all of them, or null if none matches
   reference: bool(required=False) # Set to true if the attribute is a reference being used in the path (URL) of the REST endpoint
   requires_replace: bool(required=False) # Set to true if the attribute update forces Terraform to destroy/recreate the entire resource
   create_query_path: bool(required=False) # Set to true if the attribute is a query path and being used for POST or PUT request

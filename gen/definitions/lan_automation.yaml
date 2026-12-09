@@ -6,6 +6,7 @@ get_rest_endpoint: /dna/intent/api/v1/lan-automation/status
 no_update: true
 id_path: response.taskId
 no_wait: true
+delete_accepted_status_codes: [406]
 skip_minimum_test: true
 doc_category: LAN Automation
 res_description:

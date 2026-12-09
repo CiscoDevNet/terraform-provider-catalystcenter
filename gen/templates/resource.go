@@ -923,7 +923,9 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 
 
 	{{- /* Check if id can be resolved directly from response */}}
-	{{- if .IdPath}}
+	{{- if .CompositeIdAttributes}}
+	plan.Id = types.StringValue({{compositeIdExpr . "plan"}})
+	{{- else if .IdPath}}
 	plan.Id = types.StringValue(res.Get("{{.IdPath}}").String())
 	{{- /* Check if we need an extra query to resolve the id */}}
 	{{- else if and .IdFromQueryPath (not .IdFromAttribute)}}
@@ -959,6 +961,20 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 	}
 	{{- if and .IdFromQueryPathAttribute .IdFromQueryPath (not .GetExtraQueryParams) (not .GetFromAll) (not (hasMatchId .Attributes)) }}
 	plan.Id = types.StringValue(res.Get("{{if eq .IdFromQueryPath "." }}{{else}}{{.IdFromQueryPath}}.{{end}}{{.IdFromQueryPathAttribute}}").String())
+	{{- else if gt (len (getMatchIds .Attributes)) 1}}
+
+	// default to null in case no match
+	plan.Id = types.StringNull()
+
+	// rows matching the first match_id attribute; the ID is taken from the first of them matching the others
+	filtered := res.Get({{matchIdsFilterExpr . "plan"}})
+	filtered.ForEach(func(_, v gjson.Result) bool {
+		if {{matchIdsRowCondition . "v" "plan"}} {
+			plan.Id = types.StringValue(v.Get("{{if .IdFromQueryPathAttribute}}{{.IdFromQueryPathAttribute}}{{else}}id{{end}}").String())
+			return false
+		}
+		return true
+	})
 	{{- else}}
 	{{- if and .FallbackRestEndpoint $id.FallbackResponseModelName }}
 	// Use fallback field name for ID extraction if fallback endpoint was used
@@ -2078,8 +2094,8 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 		}
 	}
 	{{- end}}
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
-	{{- if or .PutDelete .PostDelete}}
+	if {{deleteErrorCondition .}} {
+	{{- if not .DeleteFailOnNcnd}}
 		errorCode := res.Get("response.errorCode").String()
 		if strings.HasPrefix(errorCode, "NCND") {
 			// Log a warning and continue execution when NCND**** error is detected
@@ -2090,7 +2106,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 			return
 		}
 	{{- else}}
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (PUT), got error: %s, %s", err, res.String()))
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (%s), got error: %s, %s", "{{if .PostDelete}}POST{{else}}PUT{{end}}", err, res.String()))
 		return
 	{{- end}}
 	}
@@ -2185,7 +2201,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 	{{- end}}
 	{{- end}}
 	{{- if not .DeleteIterative }}
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404"){{range .DeleteIgnoreErrorCodes}} && res.Get("response.errorCode").String() != "{{.}}"{{end}} {
+	if {{deleteErrorCondition .}}{{range .DeleteIgnoreErrorCodes}} && res.Get("response.errorCode").String() != "{{.}}"{{end}} {
 	{{- if .DeviceUnreachabilityWarning}}
 		errorCode := res.Get("response.errorCode").String()
 		failureReason := res.Get("response.failureReason").String()

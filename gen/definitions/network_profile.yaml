@@ -2,6 +2,8 @@
 name: Network Profile
 rest_endpoint: /api/v1/siteprofile
 no_read: true
+id_from_query_path: response
+id_from_query_path_attribute: siteProfileUuid
 doc_category: Network Settings
 attributes:
   - model_name: name

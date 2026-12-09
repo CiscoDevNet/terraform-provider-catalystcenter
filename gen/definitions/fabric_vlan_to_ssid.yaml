@@ -10,7 +10,10 @@ res_description:
   Conversely, if a new SSID is provided, it will be added to the mapping. Ensure that any new SSID added is a Fabric SSID.
   This API can also be used to add a VLAN and associate the relevant SSIDs with it.
   The 'vlanName' must be 'Fabric Wireless Enabled' and should be part of the Fabric Site representing 'Fabric ID' specified in the configuration."
-# Manual updates in Delete function to send PUT request with empty body []
+put_delete: true
+delete_body: "[]"
+delete_accepted_status_codes: []
+delete_fail_on_ncnd: true
 get_no_id: true
 delete_no_id: true
 put_create: true

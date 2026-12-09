@@ -125,6 +125,7 @@ func (r *FabricL2HandoffResource) Configure(_ context.Context, req resource.Conf
 
 // End of section. //template:end model
 
+// Section below is generated&owned by "gen/generator.go". //template:begin create
 func (r *FabricL2HandoffResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan FabricL2Handoff
@@ -166,8 +167,9 @@ func (r *FabricL2HandoffResource) Create(ctx context.Context, req resource.Creat
 	// default to null in case no match
 	plan.Id = types.StringNull()
 
-	filteredByInterface := res.Get(`response.#(interfaceName=="` + plan.InterfaceName.ValueString() + `")#`)
-	filteredByInterface.ForEach(func(_, v gjson.Result) bool {
+	// rows matching the first match_id attribute; the ID is taken from the first of them matching the others
+	filtered := res.Get("response.#(interfaceName==\"" + plan.InterfaceName.ValueString() + "\")#")
+	filtered.ForEach(func(_, v gjson.Result) bool {
 		if v.Get("externalVlanId").String() == strconv.FormatInt(plan.ExternalVlanId.ValueInt64(), 10) {
 			plan.Id = types.StringValue(v.Get("id").String())
 			return false
@@ -180,6 +182,8 @@ func (r *FabricL2HandoffResource) Create(ctx context.Context, req resource.Creat
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 }
+
+// End of section. //template:end create
 
 // Section below is generated&owned by "gen/generator.go". //template:begin read
 func (r *FabricL2HandoffResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
