@@ -218,7 +218,7 @@ func (r *ProvisionDeviceResource) Read(ctx context.Context, req resource.ReadReq
 	params := ""
 	params += "?siteId=" + url.QueryEscape(state.SiteId.ValueString()) + "&networkDeviceId=" + url.QueryEscape(state.NetworkDeviceId.ValueString())
 	res, err := r.ReadCache(ctx, req, state, params)
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -329,7 +329,7 @@ func (r *ProvisionDeviceResource) Delete(ctx context.Context, req resource.Delet
 	}
 	deleteParams := "?cleanUpConfig=" + url.QueryEscape(strconv.FormatBool(cleanUpConfig))
 	res, err := r.client.Delete(state.getPath()+"/"+url.QueryEscape(state.Id.ValueString())+deleteParams, cc.UseMutex)
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+	if err != nil && !httpStatusIs(err, 404) {
 		errorCode := res.Get("response.errorCode").String()
 		failureReason := res.Get("response.failureReason").String()
 		deviceFailureMatch, _ := regexp.MatchString(`(?i)Operation failed on '\d+' devices`, failureReason)

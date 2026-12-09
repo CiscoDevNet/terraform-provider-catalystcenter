@@ -239,7 +239,7 @@ func (r *FabricEWLCResource) Delete(ctx context.Context, req resource.DeleteRequ
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 	res, err := r.client.Put(state.getPath(), body, cc.UseMutex)
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+	if err != nil && !httpStatusIs(err, 404) {
 		errorCode := res.Get("response.errorCode").String()
 		if strings.HasPrefix(errorCode, "NCND") {
 			// Log a warning and continue execution when NCND**** error is detected

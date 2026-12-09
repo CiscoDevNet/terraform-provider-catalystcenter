@@ -90,3 +90,5 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v2 v2.3.0 // indirect
 )
+
+replace github.com/netascode/go-catalystcenter => github.com/netascode/go-catalystcenter v0.2.1-0.20261209084435-6c3e7f6b01a6

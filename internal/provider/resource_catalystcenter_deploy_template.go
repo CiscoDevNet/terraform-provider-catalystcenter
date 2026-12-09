@@ -21,6 +21,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/url"
@@ -912,10 +913,6 @@ func revertedTargetsMessage(failed, total int) string {
 	return fmt.Sprintf("%d of %d devices failed. State reverted for the failed devices to force their redeploy.", failed, total)
 }
 
-// httpStatusPattern matches the HTTP status code in a client error, as the
-// client does not return it otherwise.
-var httpStatusPattern = regexp.MustCompile(`StatusCode (\d+)`)
-
 // deploymentStatusRetryable reports whether a failed deployment status request
 // may succeed on a later refresh: Catalyst Center did not answer, the
 // authentication failed, or the client gave up on a status code it retries.
@@ -923,15 +920,11 @@ var httpStatusPattern = regexp.MustCompile(`StatusCode (\d+)`)
 // deployment. It returns 404 for an unknown deployment id, and 500 once it no
 // longer keeps the deployment.
 func deploymentStatusRetryable(err error) bool {
-	match := httpStatusPattern.FindStringSubmatch(err.Error())
-	if match == nil {
+	var httpErr *cc.HTTPError
+	if !errors.As(err, &httpErr) {
 		return true
 	}
-	switch match[1] {
-	case "401", "408", "429", "502", "503", "504":
-		return true
-	}
-	return false
+	return httpStatusIs(err, 401, 408, 429, 502, 503, 504)
 }
 
 // secretTargetFailed resolves a secret_params entry to its target, which it may

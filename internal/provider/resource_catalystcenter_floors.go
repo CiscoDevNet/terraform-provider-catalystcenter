@@ -309,7 +309,7 @@ func (r *FloorsResource) Read(ctx context.Context, req resource.ReadRequest, res
 			params += "&_unitsOfMeasure=" + unitsOfMeasure
 		}
 		res, err := r.client.Get("/dna/intent/api/v1/sites" + params)
-		if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+		if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
 			resp.State.RemoveResource(ctx)
 			return res, false
 		} else if err != nil {
@@ -504,7 +504,7 @@ func (r *FloorsResource) Update(ctx context.Context, req resource.UpdateRequest,
 			}
 			// Use individual site delete endpoint
 			res, err := r.client.Delete("/dna/intent/api/v1/site/" + url.QueryEscape(v.Id.ValueString()))
-			if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+			if err != nil && !httpStatusIs(err, 404) {
 				resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (%s), got error: %s, %s", "DELETE", err, res.String()))
 				return
 			}
@@ -661,7 +661,7 @@ func (r *FloorsResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		res, err := r.client.Delete("/dna/intent/api/v1/site/" + url.QueryEscape(item.floor.Id.ValueString()))
 		if err != nil {
 			// Ignore if already deleted (404 or NCGR10008 "does not exist")
-			if strings.Contains(err.Error(), "StatusCode 404") ||
+			if httpStatusIs(err, 404) ||
 				strings.Contains(res.String(), "NCGR10008") ||
 				strings.Contains(res.String(), "does not exist") {
 				continue // Already deleted, skip

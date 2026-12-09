@@ -385,7 +385,7 @@ func (r *TemplateResource) Read(ctx context.Context, req resource.ReadRequest, r
 	params += "/" + url.QueryEscape(state.Id.ValueString())
 	params += "?unCommitted=true"
 	res, err := r.client.Get("/dna/intent/api/v1/template-programmer/template" + params)
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && httpStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -458,7 +458,7 @@ func (r *TemplateResource) Delete(ctx context.Context, req resource.DeleteReques
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 	res, err := r.client.Delete(state.getPathDelete()+"/"+url.QueryEscape(state.Id.ValueString()), cc.UseMutex)
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+	if err != nil && !httpStatusIs(err, 404) {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (DELETE), got error: %s, %s", err, res.String()))
 		return
 	}
