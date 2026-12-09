@@ -421,6 +421,94 @@ func GetMatchId(attributes []YamlConfigAttribute) YamlConfigAttribute {
 	return YamlConfigAttribute{}
 }
 
+// Templating helper function to return all top-level "match_id" attributes, in definition order.
+func GetMatchIds(attributes []YamlConfigAttribute) []YamlConfigAttribute {
+	var result []YamlConfigAttribute
+	for _, attr := range attributes {
+		if attr.MatchId {
+			result = append(result, attr)
+		}
+	}
+	return result
+}
+
+// matchIdValueExpr returns the Go expression formatting a match_id attribute of
+// "source" (e.g. plan) as the string it is compared with.
+func matchIdValueExpr(attr YamlConfigAttribute, source string) string {
+	value := source + "." + ToGoName(attr.TfName)
+	switch attr.Type {
+	case "Int64":
+		return "strconv.FormatInt(" + value + ".ValueInt64(), 10)"
+	case "Bool":
+		return "strconv.FormatBool(" + value + ".ValueBool())"
+	default:
+		return value + ".ValueString()"
+	}
+}
+
+// matchIdField returns the response field a match_id attribute is compared with.
+func matchIdField(attr YamlConfigAttribute) string {
+	if attr.ResponseModelName != "" {
+		return attr.ResponseModelName
+	}
+	return attr.ModelName
+}
+
+// Templating helper function to build the Go expression for the GJSON path that
+// selects all rows under id_from_query_path whose field equals the first
+// top-level "match_id" attribute of "source" (e.g. plan), for example:
+//
+//	"response.#(interfaceName==\"" + plan.InterfaceName.ValueString() + "\")#"
+func MatchIdsFilterExpr(config YamlConfig, source string) string {
+	prefix := config.IdFromQueryPath + "."
+	if config.IdFromQueryPath == "." {
+		prefix = ""
+	}
+	first := GetMatchIds(config.Attributes)[0]
+	return `"` + prefix + `#(` + matchIdField(first) + `==\"" + ` + matchIdValueExpr(first, source) + ` + "\")#"`
+}
+
+// Templating helper function to build the Go condition that a filtered row "row"
+// also matches the remaining "match_id" attributes of "source". Values are
+// compared as the text of the response value, for example:
+//
+//	v.Get("externalVlanId").String() == strconv.FormatInt(plan.ExternalVlanId.ValueInt64(), 10)
+func MatchIdsRowCondition(config YamlConfig, row, source string) string {
+	var parts []string
+	for _, attr := range GetMatchIds(config.Attributes)[1:] {
+		parts = append(parts, row+`.Get("`+matchIdField(attr)+`").String() == `+matchIdValueExpr(attr, source))
+	}
+	return strings.Join(parts, " && ")
+}
+
+// validateMatchIds checks a definition with more than one top-level match_id
+// attribute. Create then reads the ID from the first id_from_query_path row
+// matching all of them, so each must be a scalar whose value is in the plan.
+// A single match_id keeps its existing behaviour and is not checked here.
+func validateMatchIds(config YamlConfig) {
+	attrs := GetMatchIds(config.Attributes)
+	if len(attrs) < 2 {
+		return
+	}
+	fail := func(format string, args ...interface{}) {
+		panic(fmt.Sprintf("%s: multiple match_id attributes: %s", config.Name, fmt.Sprintf(format, args...)))
+	}
+	if config.IdFromQueryPath == "" {
+		fail("require id_from_query_path")
+	}
+	for _, attr := range attrs {
+		if attr.Type != "String" && attr.Type != "Int64" && attr.Type != "Bool" {
+			fail("%q has type %q; only String, Int64 and Bool are supported", attr.TfName, attr.Type)
+		}
+		if attr.Computed || attr.WriteOnly || attr.WriteOnlyTF || attr.WriteOnlyTFNative || attr.Value != "" {
+			fail("%q must be a configurable value that is in the plan (not computed, constant or write-only)", attr.TfName)
+		}
+		if attr.FallbackResponseModelName != "" {
+			fail("%q: fallback_response_model_name is only supported with a single match_id", attr.TfName)
+		}
+	}
+}
+
 // Templating helper function to return true if a top-level "match_id" attribute exists.
 // Nested match_id attributes are deliberately not considered, as they identify rows within
 // a list and not the resource itself.
@@ -907,6 +995,9 @@ var functions = template.FuncMap{
 	"getId":                              GetId,
 	"getMatchId":                         GetMatchId,
 	"hasMatchId":                         HasMatchId,
+	"getMatchIds":                        GetMatchIds,
+	"matchIdsFilterExpr":                 MatchIdsFilterExpr,
+	"matchIdsRowCondition":               MatchIdsRowCondition,
 	"cacheFilterGjsonExpr":               CacheFilterGjsonExpr,
 	"hasCreateQueryPath":                 HasCreateQueryPath,
 	"getCreateQueryPath":                 GetCreateQueryPath,
@@ -984,6 +1075,7 @@ func augmentConfig(config *YamlConfig) {
 	validateIgnoreExtraResponseValues(config.Attributes)
 	validateCompositeId(*config)
 	validateDeletePolicy(*config)
+	validateMatchIds(*config)
 	// For each top-level attribute marked write_only_tf, rename it to "<tf_name>_wo"
 	// (the Terraform-core write-only attribute) and inject a companion
 	// "<tf_name>_wo_version" (Int64, Optional) that IS stored in state and drives

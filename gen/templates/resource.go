@@ -961,6 +961,20 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 	}
 	{{- if and .IdFromQueryPathAttribute .IdFromQueryPath (not .GetExtraQueryParams) (not .GetFromAll) (not (hasMatchId .Attributes)) }}
 	plan.Id = types.StringValue(res.Get("{{if eq .IdFromQueryPath "." }}{{else}}{{.IdFromQueryPath}}.{{end}}{{.IdFromQueryPathAttribute}}").String())
+	{{- else if gt (len (getMatchIds .Attributes)) 1}}
+
+	// default to null in case no match
+	plan.Id = types.StringNull()
+
+	// rows matching the first match_id attribute; the ID is taken from the first of them matching the others
+	filtered := res.Get({{matchIdsFilterExpr . "plan"}})
+	filtered.ForEach(func(_, v gjson.Result) bool {
+		if {{matchIdsRowCondition . "v" "plan"}} {
+			plan.Id = types.StringValue(v.Get("{{if .IdFromQueryPathAttribute}}{{.IdFromQueryPathAttribute}}{{else}}id{{end}}").String())
+			return false
+		}
+		return true
+	})
 	{{- else}}
 	{{- if and .FallbackRestEndpoint $id.FallbackResponseModelName }}
 	// Use fallback field name for ID extraction if fallback endpoint was used

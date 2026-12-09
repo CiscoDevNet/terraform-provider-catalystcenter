@@ -82,7 +82,7 @@ attribute:
   fallback_response_data_path: str(required=False) # Path to the attribute in the fallback response model structure (if fallback endpoint returns different structure)
   put_data_path: str(required=False) # Path to the attribute in the put request
   id: bool(required=False) # Set to true if the attribute is part of the ID
-  match_id: bool(required=False) # Set to true if the attribute is used to identify the right element using "get_from_all" option
+  match_id: bool(required=False) # Set to true if the attribute is used to identify the right element using "get_from_all" option. With several top-level match_id attributes (String/Int64/Bool), Create takes the ID from the first "id_from_query_path" row matching all of them, or null if none matches
   reference: bool(required=False) # Set to true if the attribute is a reference being used in the path (URL) of the REST endpoint
   requires_replace: bool(required=False) # Set to true if the attribute update forces Terraform to destroy/recreate the entire resource
   create_query_path: bool(required=False) # Set to true if the attribute is a query path and being used for POST or PUT request
