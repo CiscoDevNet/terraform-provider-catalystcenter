@@ -323,7 +323,7 @@ func (r *DeviceReplacementResource) Read(ctx context.Context, req resource.ReadR
 
 	params := ""
 	res, err := r.client.Get(state.getPath() + params)
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -426,7 +426,7 @@ func (r *DeviceReplacementResource) Delete(ctx context.Context, req resource.Del
 	// Device is marked for replacement — unmark it
 	body := `[{"id":"` + state.Id.ValueString() + `","replacementStatus":"NON-FAULTY"}]`
 	res, err := r.client.Put(state.getPath(), body)
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+	if err != nil && !helpers.HTTPStatusIs(err, 404) {
 		errorCode := res.Get("response.errorCode").String()
 		if strings.HasPrefix(errorCode, "NCND") {
 			failureReason := res.Get("response.failureReason").String()

@@ -890,7 +890,7 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 			tflog.Info(ctx, fmt.Sprintf("Failed to configure object (%s), got error: %s, %s. allow_existing_on_create is true, beginning update", {{- if .PutCreate }} "PUT" {{- else }} "POST" {{- end }}, err, res.String()))
 		} else{
 			{{- if .FallbackRestEndpoint }}
-			if strings.Contains(err.Error(), "StatusCode 404") {
+			if helpers.HTTPStatusIs(err, 404) {
 				{{- if .PutCreate}}
 				res, err = r.client.Put(plan.getFallbackPath() + params, body {{- if .MaxAsyncWaitTime }}, func(r *cc.Req) { r.MaxAsyncWaitTime={{.MaxAsyncWaitTime}} }{{end}}{{- if .Mutex }}, cc.UseMutex{{- end}})
 				{{- else}}
@@ -945,7 +945,7 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 	{{- if .FallbackRestEndpoint }}
 
 	// Try fallback endpoint if primary fails with 404 or 500
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 500")) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", plan.Id.ValueString()))
 		res, err = r.client.Get(plan.getFallbackPath() + params)
 		{{- if $id.FallbackResponseModelName }}
@@ -1010,7 +1010,7 @@ func (r *{{camelCase .Name}}Resource) Create(ctx context.Context, req resource.C
 	{{- if .FallbackRestEndpoint }}
 
 	// Try fallback endpoint if primary fails with 404 or 500
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 500")) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", plan.Id.ValueString()))
 		res, err = r.client.Get(plan.getFallbackPath() + params)
 	}
@@ -1129,12 +1129,12 @@ func (r *{{camelCase .Name}}Resource) Read(ctx context.Context, req resource.Rea
 	{{- if .FallbackRestEndpoint }}
 
 	// Try fallback endpoint if primary fails with 404 or 500
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 500")) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", state.Id.ValueString()))
 		res, err = r.client.Get(state.getFallbackPath() + params)
 	}
 	{{- end}}
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -1275,7 +1275,7 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 		curRes, curErr := r.client.Get({{if .GetRestEndpoint}}{{if strContains .GetRestEndpoint "%v"}}state.getPathGet(){{else}}"{{.GetRestEndpoint}}"{{end}}{{else}}state.getPath(){{end}} + getIfUnsetParams)
 		{{- end}}
 		{{- if .FallbackRestEndpoint }}
-		if curErr != nil && (strings.Contains(curErr.Error(), "StatusCode 404") || strings.Contains(curErr.Error(), "StatusCode 500")) {
+		if curErr != nil && helpers.HTTPStatusIs(curErr, 404, 500) {
 			curRes, curErr = r.client.Get(state.getFallbackPath() + getIfUnsetParams)
 		}
 		{{- end}}
@@ -1746,7 +1746,7 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 		{{- if .FallbackRestEndpoint }}
 
 		// Try fallback endpoint if primary fails with 404 or 500
-		if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 500")) {
+		if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 			tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", plan.Id.ValueString()))
 			res, err = r.client.Get(plan.getFallbackPath() + params)
 		}
@@ -1866,12 +1866,12 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 		{{- if .FallbackRestEndpoint }}
 
 		// Try fallback endpoint if primary fails with 404 or 500
-		if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 500")) {
+		if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 			tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", state.Id.ValueString()))
 			getRes, err = r.client.Get(state.getFallbackPath() + getParams)
 		}
 		{{- end}}
-		if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+		if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 			resp.State.RemoveResource(ctx)
 			return
 		} else if err != nil {
@@ -2078,7 +2078,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 		}
 	}
 	{{- end}}
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+	if err != nil && !helpers.HTTPStatusIs(err, 404) {
 	{{- if or .PutDelete .PostDelete}}
 		errorCode := res.Get("response.errorCode").String()
 		if strings.HasPrefix(errorCode, "NCND") {
@@ -2185,7 +2185,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 	{{- end}}
 	{{- end}}
 	{{- if not .DeleteIterative }}
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404"){{range .DeleteIgnoreErrorCodes}} && res.Get("response.errorCode").String() != "{{.}}"{{end}} {
+	if err != nil && !helpers.HTTPStatusIs(err, 404){{range .DeleteIgnoreErrorCodes}} && res.Get("response.errorCode").String() != "{{.}}"{{end}} {
 	{{- if .DeviceUnreachabilityWarning}}
 		errorCode := res.Get("response.errorCode").String()
 		failureReason := res.Get("response.failureReason").String()

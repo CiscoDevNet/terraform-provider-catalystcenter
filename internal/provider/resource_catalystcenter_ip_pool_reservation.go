@@ -244,7 +244,7 @@ func (r *IPPoolReservationResource) Create(ctx context.Context, req resource.Cre
 		if r.AllowExistingOnCreate {
 			tflog.Info(ctx, fmt.Sprintf("Failed to configure object (%s), got error: %s, %s. allow_existing_on_create is true, beginning update", "POST", err, res.String()))
 		} else {
-			if strings.Contains(err.Error(), "StatusCode 404") {
+			if helpers.HTTPStatusIs(err, 404) {
 				res, err = r.client.Post(plan.getFallbackPath()+params, body)
 			}
 			// Check if error persists after fallback attempt
@@ -258,7 +258,7 @@ func (r *IPPoolReservationResource) Create(ctx context.Context, req resource.Cre
 	res, err = r.client.Get(plan.getPath() + params)
 
 	// Try fallback endpoint if primary fails with 404 or 500
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 500")) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", plan.Id.ValueString()))
 		res, err = r.client.Get(plan.getFallbackPath() + params)
 	}
@@ -306,11 +306,11 @@ func (r *IPPoolReservationResource) Read(ctx context.Context, req resource.ReadR
 	res, err := r.ReadCache(ctx, req, state, params)
 
 	// Try fallback endpoint if primary fails with 404 or 500
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 500")) {
+	if err != nil && helpers.HTTPStatusIs(err, 404, 500) {
 		tflog.Debug(ctx, fmt.Sprintf("%s: Primary endpoint returned 404 or 500, trying fallback endpoint", state.Id.ValueString()))
 		res, err = r.client.Get(state.getFallbackPath() + params)
 	}
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -380,7 +380,7 @@ func (r *IPPoolReservationResource) Update(ctx context.Context, req resource.Upd
 	if getIfUnsetNeeded {
 		getIfUnsetParams := ""
 		curRes, curErr := r.ReadCache(ctx, resource.ReadRequest{}, state, getIfUnsetParams)
-		if curErr != nil && (strings.Contains(curErr.Error(), "StatusCode 404") || strings.Contains(curErr.Error(), "StatusCode 500")) {
+		if curErr != nil && helpers.HTTPStatusIs(curErr, 404, 500) {
 			curRes, curErr = r.client.Get(state.getFallbackPath() + getIfUnsetParams)
 		}
 		if curErr == nil {
@@ -433,7 +433,7 @@ func (r *IPPoolReservationResource) Delete(ctx context.Context, req resource.Del
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 	res, err := r.client.Delete(state.getPath() + "/" + url.QueryEscape(state.Id.ValueString()))
-	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
+	if err != nil && !helpers.HTTPStatusIs(err, 404) {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to delete object (DELETE), got error: %s, %s", err, res.String()))
 		return
 	}

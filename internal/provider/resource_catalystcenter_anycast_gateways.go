@@ -302,7 +302,7 @@ func (r *AnycastGatewaysResource) Read(ctx context.Context, req resource.ReadReq
 	params := ""
 	params += "?fabricId=" + url.QueryEscape(state.FabricId.ValueString())
 	res, err := r.client.Get(state.getPath() + params)
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -528,7 +528,7 @@ func (r *AnycastGatewaysResource) Update(ctx context.Context, req resource.Updat
 		getParams := ""
 		getParams += "?fabricId=" + url.QueryEscape(state.FabricId.ValueString())
 		getRes, err := r.client.Get(state.getPath() + getParams)
-		if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+		if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 			resp.State.RemoveResource(ctx)
 			return
 		} else if err != nil {

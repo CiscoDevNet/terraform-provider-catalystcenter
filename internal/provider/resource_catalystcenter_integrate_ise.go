@@ -21,7 +21,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/CiscoDevNet/terraform-provider-catalystcenter/internal/provider/helpers"
@@ -122,10 +121,7 @@ func (r *IntegrateISEResource) Create(ctx context.Context, req resource.CreateRe
 
 		// --- handle HTTP errors ---
 		if err != nil {
-			if strings.Contains(err.Error(), "StatusCode 404") ||
-				strings.Contains(err.Error(), "StatusCode 406") ||
-				strings.Contains(err.Error(), "StatusCode 500") ||
-				strings.Contains(err.Error(), "StatusCode 400") {
+			if helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 				resp.Diagnostics.AddError(
 					"Client Error",
 					fmt.Sprintf("Failed to retrieve object (GET), got error: %s, %s", err, res.String()),
@@ -190,7 +186,7 @@ func (r *IntegrateISEResource) Read(ctx context.Context, req resource.ReadReques
 
 	params := ""
 	res, err := r.client.Get("/dna/intent/api/v1/ise-integration-status" + params)
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {

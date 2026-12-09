@@ -272,7 +272,7 @@ func (r *AreasResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	// Get all areas with type=area query parameter
 	params := "?type=area"
 	res, err := r.client.Get("/dna/intent/api/v1/sites" + params)
-	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") || strings.Contains(err.Error(), "StatusCode 406") || strings.Contains(err.Error(), "StatusCode 500") || strings.Contains(err.Error(), "StatusCode 400")) {
+	if err != nil && helpers.HTTPStatusIs(err, 400, 404, 406, 500) {
 		resp.State.RemoveResource(ctx)
 		return
 	} else if err != nil {
@@ -615,7 +615,7 @@ func areasDeleteOrder(areas map[string]AreasAreas) []AreasAreas {
 }
 
 func areaAlreadyDeleted(err error, res cc.Res) bool {
-	return strings.Contains(err.Error(), "StatusCode 404") ||
+	return helpers.HTTPStatusIs(err, 404) ||
 		strings.Contains(res.String(), "NCGR10008") ||
 		strings.Contains(res.String(), "does not exist")
 }

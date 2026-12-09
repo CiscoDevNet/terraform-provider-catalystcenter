@@ -19,9 +19,12 @@ package helpers
 
 import (
 	"context"
+	"errors"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	cc "github.com/netascode/go-catalystcenter"
 	"github.com/tidwall/gjson"
 )
 
@@ -32,6 +35,12 @@ func Contains(s []string, str string) bool {
 		}
 	}
 	return false
+}
+
+// HTTPStatusIs reports whether Catalyst Center answered the request with one of the given status codes.
+func HTTPStatusIs(err error, statusCodes ...int) bool {
+	var httpErr *cc.HTTPError
+	return errors.As(err, &httpErr) && slices.Contains(statusCodes, httpErr.StatusCode)
 }
 
 func GetStringMap(result map[string]gjson.Result) types.Map {
