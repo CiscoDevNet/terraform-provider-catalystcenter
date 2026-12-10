@@ -338,29 +338,27 @@ func (r *TemplateNetworkProfileAssignmentsResource) Delete(ctx context.Context, 
 
 // End of section. //template:end delete
 
-// detachMember is the assignment_detach_hook of this resource (not generated).
+// detachMember removes the template assignment from a network profile.
 //
 // On Catalyst Center 2.3.7.x, detaching one template from a profile removes ALL templates from that profile,
 // including templates managed by other resources or added in the UI. The profile's templates are therefore
 // read before the DELETE, and the ones the controller removed along with it are attached again. The
 // generated resource-type mutex (mutex: true) keeps other instances from attaching in between; changes made in
 // that window by other resource types or in the UI can still be lost or reverted.
-//
-// A profile that no longer exists has no attachments left, so there is nothing to detach or restore.
 func (r *TemplateNetworkProfileAssignmentsResource) detachMember(ctx context.Context, state TemplateNetworkProfileAssignments, profileId string) error {
 	before, err := r.profileTemplateIds(profileId)
-	if errors.Is(err, errProfileNotFound) {
-		tflog.Debug(ctx, fmt.Sprintf("%s: network profile %s no longer exists, nothing to detach", state.Id.ValueString(), profileId))
-		return nil
-	} else if err != nil {
+	if err != nil && !errors.Is(err, errLegacyProfileUnavailable) {
 		return err
 	}
 	res, err := r.client.Delete(state.getPath()+"/"+url.PathEscape(profileId), cc.UseMutex)
 	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") && res.Get("response.errorCode").String() != "NCTP10507" {
 		return fmt.Errorf("%s, %s", err, res.String())
 	}
+	if len(before) == 0 {
+		return nil
+	}
 	after, err := r.profileTemplateIds(profileId)
-	if errors.Is(err, errProfileNotFound) {
+	if errors.Is(err, errLegacyProfileUnavailable) {
 		return nil
 	} else if err != nil {
 		return err
@@ -378,9 +376,7 @@ func (r *TemplateNetworkProfileAssignmentsResource) detachMember(ctx context.Con
 	return nil
 }
 
-// errProfileNotFound is returned by profileTemplateIds when the network profile does not exist. The legacy view
-// answers 400 with an empty response (2.3.7.11) or 404 for an unknown profile ID.
-var errProfileNotFound = errors.New("network profile not found")
+var errLegacyProfileUnavailable = errors.New("network profile unavailable in the legacy view")
 
 // profileTemplateIds returns the IDs of all templates attached to a network profile. The legacy siteprofile
 // view is used because the intent networkProfilesForSites/{id}/templates view lags behind on 2.3.7.x.
@@ -388,7 +384,7 @@ func (r *TemplateNetworkProfileAssignmentsResource) profileTemplateIds(profileId
 	res, err := r.client.Get("/api/v1/siteprofile/" + url.PathEscape(profileId) + "?populated=true")
 	if err != nil && (strings.Contains(err.Error(), "StatusCode 404") ||
 		strings.Contains(err.Error(), "StatusCode 400") && !res.Get("response.siteProfileUuid").Exists()) {
-		return nil, errProfileNotFound
+		return nil, errLegacyProfileUnavailable
 	} else if err != nil {
 		return nil, fmt.Errorf("%s, %s", err, res.String())
 	}

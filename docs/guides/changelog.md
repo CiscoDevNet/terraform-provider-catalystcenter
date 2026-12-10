@@ -7,6 +7,12 @@ description: |-
 
 # Changelog
 
+## 0.6.11 (unreleased)
+
+- Add `catalystcenter_template_network_profile_assignments` resource and data source to manage and read CLI template assignments to network profiles, including wireless profiles
+- Fix `catalystcenter_assign_templates_to_tag` and `catalystcenter_assign_devices_to_tag` rejecting empty member lists
+- Fix `catalystcenter_network_profile_for_sites_assignments` dropping the building assignment when changing from an area and its building to the building alone
+
 ## 0.6.10
 
 - Add `catalystcenter_fabric_extended_node` resource to adopt the fabric membership of an extended node or policy extended node that Catalyst Center onboarded, and to remove it from the fabric on destroy. Creating it never writes to Catalyst Center
