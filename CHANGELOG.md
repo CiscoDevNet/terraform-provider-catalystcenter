@@ -1,4 +1,4 @@
-## 0.6.11 (unreleased)
+## 0.6.11
 
 - Fix `catalystcenter_device` destroy failing with `ResourceNotFound` when the device was already removed from the inventory
 - Add `catalystcenter_template_network_profile_assignments` resource and data source to manage and read CLI template assignments to network profiles, including wireless profiles
