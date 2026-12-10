@@ -544,10 +544,12 @@ func (r *AnycastGatewaysResource) Update(ctx context.Context, req resource.Updat
 
 		existingNoPut := make(map[string]types.Int64)
 		existingVlanName := make(map[string]types.String)
+		existingAdditionalIpPools := make(map[string][]AnycastGatewaysAnycastGatewaysAdditionalIpPools)
 		for _, item := range getState.AnycastGateways {
 			updateKey := item.IpPoolName.ValueString()
 			existingNoPut[updateKey] = item.VlanId
 			existingVlanName[updateKey] = item.VlanName
+			existingAdditionalIpPools[updateKey] = item.AdditionalIpPools
 		}
 
 		for _, pl := range updateList {
@@ -565,6 +567,14 @@ func (r *AnycastGatewaysResource) Update(ctx context.Context, req resource.Updat
 						if v, ok := existingVlanName[toUpdateKey]; ok {
 							updatedItem.VlanName = v
 							pl.AnycastGateways[itemInd].VlanName = v
+						}
+						// Never managed by Terraform: send the current value instead of an empty
+						// list (e.g. inherited anycast gateway pools, rejected with NCSO20875).
+						// Only the PUT body is changed, so the value stays out of state.
+						if len(item.AdditionalIpPools) == 0 && len(stateMap[toUpdateKey].AdditionalIpPools) == 0 {
+							if v, ok := existingAdditionalIpPools[toUpdateKey]; ok && len(v) > 0 {
+								pl.AnycastGateways[itemInd].AdditionalIpPools = v
+							}
 						}
 						plan.AnycastGateways[index] = updatedItem
 					}

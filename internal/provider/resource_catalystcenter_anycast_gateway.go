@@ -328,7 +328,55 @@ func (r *AnycastGatewayResource) Update(ctx context.Context, req resource.Update
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Update", plan.Id.ValueString()))
 
-	body := plan.toBody(ctx, state)
+	// Some attributes are assigned by Catalyst Center out-of-band (for example an SDA anycast
+	// gateway) and are not part of the data model. When such an attribute was never tracked by
+	// Terraform (null in prior state) and is left unset in the plan, a full-object replace PUT would
+	// omit it and Catalyst Center treats the omission as a removal request (e.g. the IP pool
+	// reservation gateway is rejected with NCIP10368 on SDA-reserved pools, and silently detached on
+	// older releases). In that case fetch the current value from the controller and include it in
+	// the PUT body. A value the user previously managed (non-null in state) is left to the plan, so
+	// clearing it in the configuration still removes it. A copy of the plan is used so the
+	// plan/state Terraform persists is untouched and the apply result stays consistent with the plan.
+	bodyPlan := plan
+	getIfUnsetNeeded := false
+	// A list or set is sent as an empty list when unset, which is also a removal request (e.g. the
+	// secondary IP pools an anchoring site anycast gateway inherits from its anchor site are
+	// rejected with NCSO20875), so it is fetched when empty in both plan and state.
+	if len(bodyPlan.AdditionalIpPools) == 0 && len(state.AdditionalIpPools) == 0 {
+		getIfUnsetNeeded = true
+	}
+	if getIfUnsetNeeded {
+		getIfUnsetParams := ""
+		getIfUnsetParams += "?fabricId=" + url.QueryEscape(state.FabricId.ValueString()) + "&virtualNetworkName=" + url.QueryEscape(state.VirtualNetworkName.ValueString()) + "&ipPoolName=" + url.QueryEscape(state.IpPoolName.ValueString())
+		curRes, curErr := r.client.Get(state.getPath() + getIfUnsetParams)
+		if curErr == nil {
+			if curRes.Exists() {
+				if len(bodyPlan.AdditionalIpPools) == 0 && len(state.AdditionalIpPools) == 0 {
+					if v := curRes.Get("response.0.additionalIpPools"); v.Exists() && len(v.Array()) > 0 {
+						items := make([]AnycastGatewayAdditionalIpPools, 0)
+						for _, cv := range v.Array() {
+							item := AnycastGatewayAdditionalIpPools{}
+							if c := cv.Get("name"); c.Exists() {
+								item.Name = types.StringValue(c.String())
+							} else {
+								item.Name = types.StringNull()
+							}
+							if c := cv.Get("order"); c.Exists() {
+								item.Order = types.Int64Value(c.Int())
+							} else {
+								item.Order = types.Int64Null()
+							}
+							items = append(items, item)
+						}
+						bodyPlan.AdditionalIpPools = items
+					}
+				}
+			}
+		} else {
+			tflog.Warn(ctx, fmt.Sprintf("%s: Unable to fetch current object to preserve server-assigned attributes: %s", state.Id.ValueString(), curErr))
+		}
+	}
+	body := bodyPlan.toBody(ctx, state)
 	params := ""
 	res, err := r.client.Put(plan.getPath()+params, body, cc.UseMutex)
 	if err != nil {

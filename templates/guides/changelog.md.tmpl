@@ -15,6 +15,7 @@ description: |-
 - Fix `catalystcenter_network_profile_for_sites_assignments` dropping the building assignment when changing from an area and its building to the building alone
 - Fix `catalystcenter_sync_device_credential` resource failing with `NCND00050` when several credentials are applied at once
 - Fix `catalystcenter_sync_device_credential` resource to show the reason for each device when the apply fails with `NCIM11014`
+- Fix `catalystcenter_anycast_gateway` and `catalystcenter_anycast_gateways` update failing on an anchoring site of an anchored Layer 3 virtual network when `additional_ip_pools` is not set
 
 ## 0.6.10
 

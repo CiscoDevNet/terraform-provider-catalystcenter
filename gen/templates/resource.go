@@ -1427,7 +1427,14 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 	bodyPlan := plan
 	getIfUnsetNeeded := false
 	{{- range getIfUnsetOnUpdateAttributes .}}
+	{{- if or (eq .Type "List") (eq .Type "Set")}}
+	// A list or set is sent as an empty list when unset, which is also a removal request (e.g. the
+	// secondary IP pools an anchoring site anycast gateway inherits from its anchor site are
+	// rejected with NCSO20875), so it is fetched when empty in both plan and state.
+	if len(bodyPlan.{{toGoName .TfName}}) == 0 && len(state.{{toGoName .TfName}}) == 0 {
+	{{- else}}
 	if bodyPlan.{{toGoName .TfName}}.{{if eq .Type "Int64"}}ValueInt64() == 0{{else}}ValueString() == ""{{end}} && state.{{toGoName .TfName}}.IsNull() {
+	{{- end}}
 		getIfUnsetNeeded = true
 	}
 	{{- end}}
@@ -1470,11 +1477,32 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 			{{- end}}
 			if curRes.Exists() {
 				{{- range getIfUnsetOnUpdateAttributes .}}
+				{{- if or (eq .Type "List") (eq .Type "Set")}}
+				{{- $listType := printf "%s%s" (camelCase $.Name) (toGoName .TfName)}}
+				if len(bodyPlan.{{toGoName .TfName}}) == 0 && len(state.{{toGoName .TfName}}) == 0 {
+					if v := curRes.Get("{{if .ResponseDataPath}}{{.ResponseDataPath}}{{else if .DataPath}}{{.DataPath}}.{{.ModelName}}{{else}}{{.ModelName}}{{end}}"); v.Exists() && len(v.Array()) > 0 {
+						items := make([]{{$listType}}, 0)
+						for _, cv := range v.Array() {
+							item := {{$listType}}{}
+							{{- range .Attributes}}
+							if c := cv.Get("{{if .ResponseModelName}}{{.ResponseModelName}}{{else}}{{.ModelName}}{{end}}"); c.Exists() {
+								item.{{toGoName .TfName}} = types.{{.Type}}Value(c.{{if eq .Type "Int64"}}Int{{else if eq .Type "Bool"}}Bool{{else if eq .Type "Float64"}}Float{{else}}String{{end}}())
+							} else {
+								item.{{toGoName .TfName}} = types.{{.Type}}Null()
+							}
+							{{- end}}
+							items = append(items, item)
+						}
+						bodyPlan.{{toGoName .TfName}} = items
+					}
+				}
+				{{- else}}
 				if bodyPlan.{{toGoName .TfName}}.{{if eq .Type "Int64"}}ValueInt64() == 0{{else}}ValueString() == ""{{end}} && state.{{toGoName .TfName}}.IsNull() {
 					if v := curRes.Get("{{if .ResponseDataPath}}{{.ResponseDataPath}}{{else if .DataPath}}{{.DataPath}}.{{.ModelName}}{{else}}{{.ModelName}}{{end}}"); v.Exists() && {{if eq .Type "Int64"}}v.Int() != 0{{else}}v.String() != ""{{end}} {
 						bodyPlan.{{toGoName .TfName}} = types.{{if eq .Type "Int64"}}Int64Value(v.Int()){{else}}StringValue(v.String()){{end}}
 					}
 				}
+				{{- end}}
 				{{- end}}
 			}
 		} else {
@@ -2069,12 +2097,18 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 		{{- range .Attributes}}{{- if eq .Type "Set"}}{{- range .Attributes}}{{- if and .NoPut (ne .ModelName $noPutAttr)}}
 		existing{{toGoName .ModelName}} := make(map[string]types.{{.Type}})
 		{{- end}}{{- end}}{{- end}}{{- end}}
+		{{- range getIfUnsetOnUpdateChildAttributes $}}
+		existing{{toGoName .TfName}} := make(map[string][]{{$name}}{{toGoName $items}}{{toGoName .TfName}})
+		{{- end}}
 		for _, item := range getState.{{toGoName $items}} {
 			updateKey := {{$idValue}}
 			existingNoPut[updateKey] = item.{{toGoName $noPutAttr}}
 			{{- range .Attributes}}{{- if eq .Type "Set"}}{{- range .Attributes}}{{- if and .NoPut (ne .ModelName $noPutAttr)}}
 			existing{{toGoName .ModelName}}[updateKey] = item.{{toGoName .ModelName}}
 			{{- end}}{{- end}}{{- end}}{{- end}}
+			{{- range getIfUnsetOnUpdateChildAttributes $}}
+			existing{{toGoName .TfName}}[updateKey] = item.{{toGoName .TfName}}
+			{{- end}}
 		}
 		{{- end}}
 
@@ -2120,6 +2154,16 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 							pl.{{toGoName $items}}[itemInd].{{toGoName .ModelName}} = v
 						}
 						{{- end}}{{- end}}{{- end}}{{- end}}
+						{{- range getIfUnsetOnUpdateChildAttributes $}}
+						// Never managed by Terraform: send the current value instead of an empty
+						// list (e.g. inherited anycast gateway pools, rejected with NCSO20875).
+						// Only the PUT body is changed, so the value stays out of state.
+						if len(item.{{toGoName .TfName}}) == 0 && len(stateMap[toUpdateKey].{{toGoName .TfName}}) == 0 {
+							if v, ok := existing{{toGoName .TfName}}[toUpdateKey]; ok && len(v) > 0 {
+								pl.{{toGoName $items}}[itemInd].{{toGoName .TfName}} = v
+							}
+						}
+						{{- end}}
 						{{- end}}
 						plan.{{toGoName $items}}[index] = updatedItem
 					}
