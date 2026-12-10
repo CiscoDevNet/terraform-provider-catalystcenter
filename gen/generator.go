@@ -399,6 +399,25 @@ func GetIfUnsetOnUpdateAttributes(config YamlConfig) []YamlConfigAttribute {
 	return r
 }
 
+// GetIfUnsetOnUpdateChildAttributes returns the get_if_unset_on_update attributes nested one
+// level below a top-level List, Set or Map attribute, i.e. the per-item attributes of a bulk
+// (root_list) resource. Only List and Set children are supported, and only in bulk resources
+// whose Update already fetches the current items (a no_put exclude_test item attribute exists).
+func GetIfUnsetOnUpdateChildAttributes(config YamlConfig) []YamlConfigAttribute {
+	r := []YamlConfigAttribute{}
+	for _, attr := range config.Attributes {
+		if attr.Type != "List" && attr.Type != "Set" && attr.Type != "Map" {
+			continue
+		}
+		for _, child := range attr.Attributes {
+			if child.GetIfUnsetOnUpdate && (child.Type == "List" || child.Type == "Set") {
+				r = append(r, child)
+			}
+		}
+	}
+	return r
+}
+
 // Templating helper function to return the ID attribute
 func GetId(attributes []YamlConfigAttribute) YamlConfigAttribute {
 	for _, attr := range attributes {
@@ -1057,6 +1076,7 @@ var functions = template.FuncMap{
 	"getIfUnsetOnUpdateAttributes":       GetIfUnsetOnUpdateAttributes,
 	"assignmentMembers":                  AssignmentMembers,
 	"responseKey":                        ResponseKey,
+	"getIfUnsetOnUpdateChildAttributes":  GetIfUnsetOnUpdateChildAttributes,
 }
 
 func augmentAttribute(attr *YamlConfigAttribute) {
