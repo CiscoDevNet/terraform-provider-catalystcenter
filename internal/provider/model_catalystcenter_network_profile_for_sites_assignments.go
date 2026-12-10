@@ -50,9 +50,33 @@ func (data NetworkProfileForSitesAssignments) getPath() string {
 
 // End of section. //template:end getPath
 
+// Section below is generated&owned by "gen/generator.go". //template:begin getFallbackPath
+
+// End of section. //template:end getFallbackPath
+
 // Section below is generated&owned by "gen/generator.go". //template:begin getPathDelete
 
 // End of section. //template:end getPathDelete
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathGet
+
+// End of section. //template:end getPathGet
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathPost
+
+func (data NetworkProfileForSitesAssignments) getPathPost() string {
+	return fmt.Sprintf("/dna/intent/api/v1/networkProfilesForSites/%v/siteAssignments/bulk", url.QueryEscape(data.NetworkProfileId.ValueString()))
+}
+
+// End of section. //template:end getPathPost
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathPut
+
+// End of section. //template:end getPathPut
+
+// Section below is generated&owned by "gen/generator.go". //template:begin getPathIdQuery
+
+// End of section. //template:end getPathIdQuery
 
 // Section below is generated&owned by "gen/generator.go". //template:begin toBody
 func (data NetworkProfileForSitesAssignments) toBody(ctx context.Context, state NetworkProfileForSitesAssignments) string {
@@ -132,6 +156,10 @@ func (data *NetworkProfileForSitesAssignments) updateFromBody(ctx context.Contex
 		if data.Items[i].Id != types.StringNull() {
 			final = append(final, data.Items[i])
 		}
+	}
+	// keep a configured empty set empty instead of null, or "[]" in the config would never converge
+	if final == nil && data.Items != nil {
+		final = []NetworkProfileForSitesAssignmentsItems{}
 	}
 	data.Items = final
 }

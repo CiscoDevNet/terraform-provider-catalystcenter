@@ -65,10 +65,12 @@ fail_create_on_empty_id: bool(required=False) # If true, Create fails when the I
 get_before_delete: bool(required=False) # If true, perform GET request before DELETE to verify resource exists with exact ID match, preventing mass deletion from path traversal attacks
 delete_ignore_error_codes: list(str(), required=False) # List of Catalyst Center error codes (response.errorCode) returned by DELETE that mean the object is already gone; the resource is removed from state instead of failing
 create_failure_list_path: str(required=False) # Path of a list of rejected items in a successful create response (e.g. "failureList"); its entries are reported as a warning
+assignment: bool(required=False) # Manage the membership of a parent object (e.g. members of a tag, sites of a profile). Requires one String "id: true, reference: true" parent attribute and one top-level List/Set of members (strings, or objects with one String "id: true" child). Generated Create/Update attach only members missing on the controller (POST of toBody to post_rest_endpoint or rest_endpoint), Update/Delete detach removed members one by one (DELETE <delete_rest_endpoint or rest_endpoint>/<member id>, 404 and delete_ignore_error_codes tolerated). With mutex: true, a resource-type lock is held for the whole operation.
+assignment_detach_hook: bool(required=False) # With assignment: true, do not generate detachMember; the resource file must define "func (r *<Name>Resource) detachMember(ctx context.Context, state <Name>, memberId string) error" outside the generated sections (for controller-specific detach behaviour).
 ---
 attribute:
   model_name: str(required=False) # Name of the attribute in the model (payload)
-  response_model_name: str(required=False) # Name of the attribute in the model (response payload)
+  response_model_name: str(required=False) # Name of the attribute in the model (response payload). For nested attributes it is the key read from each response element (request bodies keep model_name)
   fallback_response_model_name: str(required=False) # Name of the attribute in the fallback response model (if fallback endpoint returns different field names)
   tf_name: str(required=False) # Name of the attribute in the Terraform resource, by default derived from model_name
   type: enum('String', 'Int64', 'Float64', 'Bool', 'List', 'Set', 'Map', required=False) # Type of the attribute

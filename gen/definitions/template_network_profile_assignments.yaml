@@ -1,0 +1,74 @@
+---
+name: Template Network Profile Assignments
+rest_endpoint: /dna/intent/api/v1/templates/%v/networkProfilesForSites
+get_no_id: true
+post_update: true
+data_source_no_id: true
+get_extra_query_params: "?limit=500"
+import_no_id: true
+skip_minimum_test: true
+assignment: true
+post_rest_endpoint: /dna/intent/api/v1/templates/%v/networkProfilesForSites/bulk
+delete_ignore_error_codes: [NCTP10507]
+mutex: true
+# detachMember is implemented in the resource file: on Catalyst Center 2.3.7.x detaching one template from a
+# profile removes all templates from that profile, so the removed ones are attached again
+assignment_detach_hook: true
+res_description:
+  'Manages the network profiles a CLI template is attached to. Use it to attach a Day-N or onboarding template to
+  a wireless network profile, so the template is part of the profile and devices it is deployed to stay compliant.
+  For switching profiles, prefer the `templates` attribute of `catalystcenter_network_profile` and do not manage the
+  same template-profile pair with both resources. Templates must be committed before they can be attached.'
+doc_category: Templates
+attributes:
+  - model_name: templateId
+    type: String
+    response_data_path: response
+    reference: true
+    id: true
+    description: The ID of the template to attach to network profiles
+    example: 75b0f85a-8157-4db3-ae2d-9807c893319a
+    test_value: catalystcenter_template_version.test.template_id
+  - model_name: items
+    tf_name: network_profiles
+    type: Set
+    mandatory: true
+    response_data_path: response
+    description: List of network profiles the template is attached to
+    attributes:
+      - model_name: profileId
+        response_model_name: id
+        tf_name: id
+        type: String
+        mandatory: true
+        id: true
+        description: Network profile ID
+        example: ff19242d-9989-434c-beee-92b16b6b30a3
+        test_value: catalystcenter_wireless_profile.test.id
+test_prerequisites: |
+  resource "catalystcenter_project" "test" {
+    name = "Project1"
+  }
+
+  resource "catalystcenter_template" "test" {
+    project_id  = catalystcenter_project.test.id
+    name        = "Template1"
+    description = "My description"
+    device_types = [
+      {
+        product_family = "Wireless Controller"
+      }
+    ]
+    language         = "JINJA"
+    software_type    = "IOS-XE"
+    template_content = "! Template1"
+  }
+
+  resource "catalystcenter_template_version" "test" {
+    template_id = catalystcenter_template.test.id
+    comments    = "New Version"
+  }
+
+  resource "catalystcenter_wireless_profile" "test" {
+    wireless_profile_name = "Wireless_Profile_1"
+  }
