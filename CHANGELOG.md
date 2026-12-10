@@ -1,5 +1,6 @@
 ## 0.6.11 (unreleased)
 
+- Fix `catalystcenter_device` destroy failing with `ResourceNotFound` when the device was already removed from the inventory
 - Add `catalystcenter_template_network_profile_assignments` resource and data source to manage and read CLI template assignments to network profiles, including wireless profiles
 - Fix `catalystcenter_assign_templates_to_tag` and `catalystcenter_assign_devices_to_tag` rejecting empty member lists
 - Fix `catalystcenter_network_profile_for_sites_assignments` dropping the building assignment when changing from an area and its building to the building alone
