@@ -123,6 +123,7 @@ type YamlConfig struct {
 	UpdateComputed                bool                  `yaml:"update_computed"`
 	DeleteIterative               bool                  `yaml:"delete_iterative"`
 	RootList                      bool                  `yaml:"root_list"`
+	RootListUpdateRefresh         bool                  `yaml:"root_list_update_refresh"`
 	NoReadPrefix                  bool                  `yaml:"no_read_prefix"`
 	NoWait                        bool                  `yaml:"no_wait"`
 	IdPath                        string                `yaml:"id_path"`
@@ -1076,6 +1077,9 @@ func augmentConfig(config *YamlConfig) {
 	validateCompositeId(*config)
 	validateDeletePolicy(*config)
 	validateMatchIds(*config)
+	if config.RootListUpdateRefresh && (!config.RootList || !config.UpdateComputed || config.NoUpdate) {
+		panic(fmt.Sprintf("%s: root_list_update_refresh requires root_list, update_computed and an active Update", config.Name))
+	}
 	// For each top-level attribute marked write_only_tf, rename it to "<tf_name>_wo"
 	// (the Terraform-core write-only attribute) and inject a companion
 	// "<tf_name>_wo_version" (Int64, Optional) that IS stored in state and drives

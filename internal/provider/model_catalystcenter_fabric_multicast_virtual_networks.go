@@ -268,7 +268,7 @@ func (data *FabricMulticastVirtualNetworks) updateFromBody(ctx context.Context, 
 				return true
 			},
 		)
-		if value := r.Get("id"); value.Exists() && !data.VirtualNetworks[i].Id.IsNull() {
+		if value := r.Get("id"); value.Exists() {
 			data.VirtualNetworks[i].Id = types.StringValue(value.String())
 		} else {
 			data.VirtualNetworks[i].Id = types.StringNull()

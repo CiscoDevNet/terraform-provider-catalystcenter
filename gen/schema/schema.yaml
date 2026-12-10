@@ -28,6 +28,7 @@ put_delete: bool(required=False) # Set to true if the PUT request is used for de
 post_delete: bool(required=False) # Set to true if the POST request is used for delete (e.g. APIs that toggle state instead of removing it)
 update_computed: bool(required=False) # Set to true if the computed attributes should be updated, only relevant if computed is set on one of the attributes
 root_list: bool(required=False) # Set to true if the root element of the data structure is a list
+root_list_update_refresh: bool(required=False) # GET the final list after Update writes and refresh computed values. Requires root_list and update_computed.
 no_read_prefix: bool(required=False) # Set to true if it is an Open API endpoint put the response is not embeeded into a "response" element
 id_path: str(required=False) # Path to the ID in the response (use "." to access nested elements)
 id_from_query_path: str(required=False) # Specify path to ID container if ID is not included in POST response and needs to be resolved via separate GET request

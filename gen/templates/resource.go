@@ -2011,6 +2011,28 @@ func (r *{{camelCase .Name}}Resource) Update(ctx context.Context, req resource.U
 
 		{{- end}}
 	}
+	{{- if .RootListUpdateRefresh}}
+
+	// Refresh computed values after all membership writes, including update-only changes.
+	params := ""
+	{{- $queryParams := generateQueryParamString "GET" "plan" .Attributes}}
+	{{- if .IdQueryParam}}
+	params += "?{{.IdQueryParam}}=" + url.QueryEscape(plan.Id.ValueString())
+	{{- else if and $queryParams (or (hasGetQueryParam .Attributes) (not .GetRequiresId))}}
+	params += {{$queryParams}}
+	{{- else if and (not .GetNoId) (not .GetFromAll) (not (and .GetRestEndpoint (strContains .GetRestEndpoint "%v")))}}
+	params += "/" + url.QueryEscape(plan.Id.ValueString())
+	{{- end}}
+	{{- if .GetExtraQueryParams}}
+	params += "{{.GetExtraQueryParams}}"
+	{{- end}}
+	res, err := r.client.Get({{if .GetRestEndpoint}}{{if strContains .GetRestEndpoint "%v"}}plan.getPathGet(){{else}}"{{.GetRestEndpoint}}"{{end}}{{else}}plan.getPath(){{end}} + params)
+	if err != nil {
+		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Failed to retrieve object (GET), got error: %s, %s", err, res.String()))
+		return
+	}
+	plan.fromBodyUnknowns(ctx, res)
+	{{- end}}
 	{{- end}}
 
 	tflog.Debug(ctx, fmt.Sprintf("%s: Update finished successfully", plan.Id.ValueString()))

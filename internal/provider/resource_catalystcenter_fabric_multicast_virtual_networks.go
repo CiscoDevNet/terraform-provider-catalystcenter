@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -85,15 +86,15 @@ func (r *FabricMulticastVirtualNetworksResource) Schema(ctx context.Context, req
 			"virtual_networks": schema.SetNestedAttribute{
 				MarkdownDescription: helpers.NewAttributeDescription("List of multicast virtual networks").String,
 				Required:            true,
+				PlanModifiers: []planmodifier.Set{
+					multicastVirtualNetworksSetPlanModifier{},
+				},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"id": schema.StringAttribute{
 							MarkdownDescription: helpers.NewAttributeDescription("ID of the multicast configuration").String,
 							Optional:            true,
 							Computed:            true,
-							PlanModifiers: []planmodifier.String{
-								stringplanmodifier.UseStateForUnknown(),
-							},
 						},
 						"fabric_id": schema.StringAttribute{
 							MarkdownDescription: helpers.NewAttributeDescription("ID of the fabric site this multicast configuration is associated with").String,
@@ -117,7 +118,7 @@ func (r *FabricMulticastVirtualNetworksResource) Schema(ctx context.Context, req
 							Optional:            true,
 							Computed:            true,
 							PlanModifiers: []planmodifier.Set{
-								multicastRpsSetPlanModifier{},
+								setplanmodifier.UseStateForUnknown(),
 							},
 							NestedObject: schema.NestedAttributeObject{
 								Attributes: map[string]schema.Attribute{
@@ -289,6 +290,7 @@ func (r *FabricMulticastVirtualNetworksResource) Read(ctx context.Context, req r
 
 // End of section. //template:end read
 
+// Section below is generated&owned by "gen/generator.go". //template:begin update
 func (r *FabricMulticastVirtualNetworksResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var plan, state FabricMulticastVirtualNetworks
@@ -496,6 +498,8 @@ func (r *FabricMulticastVirtualNetworksResource) Update(ctx context.Context, req
 			}
 		}
 	}
+
+	// Refresh computed values after all membership writes, including update-only changes.
 	params := ""
 	params += "?fabricId=" + url.QueryEscape(plan.FabricId.ValueString())
 	res, err := r.client.Get(plan.getPath() + params)
@@ -504,11 +508,14 @@ func (r *FabricMulticastVirtualNetworksResource) Update(ctx context.Context, req
 		return
 	}
 	plan.fromBodyUnknowns(ctx, res)
+
 	tflog.Debug(ctx, fmt.Sprintf("%s: Update finished successfully", plan.Id.ValueString()))
 
 	diags = resp.State.Set(ctx, &plan)
 	resp.Diagnostics.Append(diags...)
 }
+
+// End of section. //template:end update
 
 // Section below is generated&owned by "gen/generator.go". //template:begin delete
 func (r *FabricMulticastVirtualNetworksResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

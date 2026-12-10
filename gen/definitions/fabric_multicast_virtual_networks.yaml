@@ -5,6 +5,7 @@ res_description: Manages Fabric Site VN Multicast
 root_list: true
 delete_iterative: true
 update_computed: true
+root_list_update_refresh: true
 id_from_attribute: true
 device_unreachability_warning: true
 skip_minimum_test: true
@@ -24,6 +25,7 @@ attributes:
     test_value: catalystcenter_fabric_site.test.id
   - tf_name: virtual_networks
     type: Set
+    custom_modifier: multicastVirtualNetworksSetPlanModifier
     response_data_path: response
     mandatory: true
     description: List of multicast virtual networks
@@ -32,6 +34,7 @@ attributes:
       - model_name: id
         type: String
         computed: true
+        no_use_state_for_unknown: true
         description: ID of the multicast configuration
         exclude_test: true
       - model_name: fabricId
@@ -64,7 +67,6 @@ attributes:
       - model_name: multicastRPs
         tf_name: multicast_rps
         type: Set
-        custom_modifier: multicastRpsSetPlanModifier
         description: Multicast Rendezvous Points (RP). Required for Any Source Multicast (ASM) scenario
         exclude_test: true
         computed: true
