@@ -10,9 +10,9 @@ require (
 	github.com/hashicorp/terraform-plugin-go v0.31.0
 	github.com/hashicorp/terraform-plugin-log v0.11.0
 	github.com/hashicorp/terraform-plugin-testing v1.16.0
-	github.com/netascode/go-catalystcenter v0.2.0
-	github.com/tidwall/gjson v1.20.7
-	github.com/tidwall/sjson v1.2.11
+	github.com/netascode/go-catalystcenter v0.2.1
+	github.com/tidwall/gjson v1.21.3
+	github.com/tidwall/sjson v1.2.12
 	golang.org/x/tools v0.53.0
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -90,5 +90,3 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v2 v2.3.0 // indirect
 )
-
-replace github.com/netascode/go-catalystcenter => github.com/netascode/go-catalystcenter v0.2.1-0.20261209084435-6c3e7f6b01a6
