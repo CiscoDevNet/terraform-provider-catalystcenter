@@ -45,6 +45,7 @@ put_no_id: bool(required=False) # Set to true if the PUT request does not requir
 put_update_id: bool(required=False) # Set to true if the PUT request updates the ID
 delete_id_query_param: str(required=False) # If DELETE needs to have specific query parameter where ID should be inserted
 delete_body: str(required=False) # Custom body to send with the delete request when using PUT or POST for delete (put_delete/post_delete: true), default is "{}"
+delete_global_body: str(required=False) # put_delete/post_delete only: JSON body sent instead of delete_body when the String "id: true" attribute equals the Global site ID (looked up via sites?nameHierarchy=Global). If the lookup fails or returns no ID, delete_body is sent. Not combinable with delete_ignore_error_codes (no effect on PUT/POST delete)
 no_wait: bool(required=False) # Set to true to indicate that the task should not wait for completion
 minimum_version: str(required=False) # Define a minimum supported version
 ds_description: str(required=False) # Define a data source description
@@ -125,6 +126,7 @@ attribute:
   string_max_length: int(required=False) # Maximum length of a string, only relevant if type is "String"
   default_value: any(str(), int(), bool(), required=False) # Default value for the attribute
   value: any(str(), int(), bool(), required=False) # Hardcoded value for the attribute
+  delete_value: any(str(), int(), bool(), required=False) # put_delete/post_delete only, top-level String/Int64/Bool: Delete sends the state body (toBody) with this attribute set to this value, e.g. a feature flag set to false. Not allowed on root_list definitions, on attributes toBody does not send (query_param_no_body, create_query_path, ...), or in definitions with write-only attributes (the state body would omit the secrets)
   value_condition: str(required=False) # GO condition that must be true for the value to be included in the payload, only relevant if "value" is set
   test_value: str(required=False) # Value used for acceptance test
   minimum_test_value: any(str(), int(), bool(), num(), required=False) # Value used for "minimum" resource acceptance test

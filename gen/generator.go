@@ -22,6 +22,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -145,6 +146,7 @@ type YamlConfig struct {
 	PutUpdateId                   bool                  `yaml:"put_update_id"`
 	DeleteIdQueryParam            string                `yaml:"delete_id_query_param"`
 	DeleteBody                    string                `yaml:"delete_body"`
+	DeleteGlobalBody              string                `yaml:"delete_global_body"`
 	MinimumVersion                string                `yaml:"minimum_version"`
 	DsDescription                 string                `yaml:"ds_description"`
 	ResDescription                string                `yaml:"res_description"`
@@ -229,6 +231,7 @@ type YamlConfigAttribute struct {
 	StringMaxLength           int64                 `yaml:"string_max_length"`
 	DefaultValue              string                `yaml:"default_value"`
 	Value                     string                `yaml:"value"`
+	DeleteValue               string                `yaml:"delete_value"`
 	ValueCondition            string                `yaml:"value_condition"`
 	TestValue                 string                `yaml:"test_value"`
 	MinimumTestValue          string                `yaml:"minimum_test_value"`
@@ -1035,6 +1038,10 @@ var functions = template.FuncMap{
 	"getIfUnsetOnUpdateAttributes":       GetIfUnsetOnUpdateAttributes,
 	"compositeIdExpr":                    CompositeIdExpr,
 	"deleteErrorCondition":               DeleteErrorCondition,
+	"deleteBodyArg":                      DeleteBodyArg,
+	"deleteBodyLiteral":                  DeleteBodyLiteral,
+	"hasDeleteValues":                    HasDeleteValues,
+	"deleteValueExpr":                    DeleteValueExpr,
 }
 
 func augmentAttribute(attr *YamlConfigAttribute) {
@@ -1076,6 +1083,7 @@ func augmentConfig(config *YamlConfig) {
 	validateIgnoreExtraResponseValues(config.Attributes)
 	validateCompositeId(*config)
 	validateDeletePolicy(*config)
+	validateDeleteReset(*config)
 	validateMatchIds(*config)
 	if config.RootListUpdateRefresh && (!config.RootList || !config.UpdateComputed || config.NoUpdate) {
 		panic(fmt.Sprintf("%s: root_list_update_refresh requires root_list, update_computed and an active Update", config.Name))
@@ -1222,6 +1230,151 @@ func DeleteErrorCondition(config YamlConfig) string {
 		condition += fmt.Sprintf(" && !strings.Contains(err.Error(), \"StatusCode %d\")", code)
 	}
 	return condition
+}
+
+// validateDeleteReset checks delete_global_body and attribute delete_value. Both
+// choose the body of a PUT/POST Delete at runtime, so the generated Delete builds
+// a local "body" instead of sending the static delete_body:
+//   - delete_global_body: sent instead of delete_body (default "{}") when the
+//     resource's String "id" attribute equals the Global site ID. When the Global
+//     lookup fails, the regular body is sent.
+//   - delete_value (top-level String/Int64/Bool): the Delete body is the state
+//     body (toBody) with these attributes replaced, e.g. a feature flag set to false.
+func validateDeleteReset(config YamlConfig) {
+	fail := func(format string, args ...interface{}) {
+		panic(fmt.Sprintf("%s: %s", config.Name, fmt.Sprintf(format, args...)))
+	}
+	for _, attr := range config.Attributes {
+		rejectNestedDeleteValue(config.Name, attr.Attributes)
+	}
+	hasValues := HasDeleteValues(config.Attributes)
+	if config.DeleteGlobalBody == "" && !hasValues {
+		return
+	}
+	if config.NoDelete || !(config.PutDelete || config.PostDelete) {
+		fail("delete_global_body and delete_value require put_delete or post_delete")
+	}
+	if len(config.DeleteIgnoreErrorCodes) > 0 {
+		fail("delete_ignore_error_codes has no effect on a put_delete/post_delete Delete; use delete_accepted_status_codes or delete_fail_on_ncnd")
+	}
+	if config.DeleteGlobalBody != "" {
+		if hasValues {
+			fail("delete_global_body cannot be combined with delete_value")
+		}
+		if !json.Valid([]byte(config.DeleteGlobalBody)) {
+			fail("delete_global_body is not valid JSON")
+		}
+		if strings.Contains(config.DeleteGlobalBody, "`") || strings.Contains(config.DeleteGlobalBody, "{id}") {
+			fail("delete_global_body cannot contain a backtick or the {id} placeholder")
+		}
+		id := GetId(config.Attributes)
+		if id.ModelName == "" || id.Type != "String" {
+			fail("delete_global_body needs a top-level String attribute with id: true holding the site ID")
+		}
+	}
+	if hasValues {
+		if config.DeleteBody != "" {
+			fail("delete_value cannot be combined with delete_body (the Delete body is built from state)")
+		}
+		if config.RootList {
+			fail("delete_value is not supported on root_list definitions")
+		}
+		if hasWriteOnly(config.Attributes) {
+			// Secrets are null in state, so a state-derived full-replace PUT would omit them.
+			fail("delete_value cannot be used in a definition with write-only attributes (the state body would omit the secrets)")
+		}
+		for _, attr := range config.Attributes {
+			if attr.DeleteValue == "" {
+				continue
+			}
+			if attr.Id || attr.Reference || attr.QueryParam || attr.WriteOnly || attr.Computed || attr.Value != "" || attr.ExcludeFromPut ||
+				attr.CreateQueryPath || attr.QueryParamNoBody || (attr.ModelName == "" && attr.DataPath == "") {
+				fail("delete_value on %q: the attribute must be a plain body attribute that toBody sends (not id, reference, query_param, query_param_no_body, create_query_path, write_only, computed, value, exclude_from_put, or without model_name/data_path)", attr.TfName+attr.ModelName)
+			}
+			if _, err := deleteValueLiteral(attr); err != nil {
+				fail("delete_value on %q: %s", attr.ModelName, err)
+			}
+		}
+	}
+}
+
+func hasWriteOnly(attrs []YamlConfigAttribute) bool {
+	for _, attr := range attrs {
+		if attr.WriteOnly || attr.WriteOnlyTF || attr.WriteOnlyTFNative || hasWriteOnly(attr.Attributes) {
+			return true
+		}
+	}
+	return false
+}
+
+func rejectNestedDeleteValue(name string, attrs []YamlConfigAttribute) {
+	for _, attr := range attrs {
+		if attr.DeleteValue != "" {
+			panic(fmt.Sprintf("%s: delete_value is only supported on top-level attributes, not %q", name, attr.ModelName))
+		}
+		rejectNestedDeleteValue(name, attr.Attributes)
+	}
+}
+
+// Templating helper function to report whether any top-level attribute sets delete_value.
+func HasDeleteValues(attributes []YamlConfigAttribute) bool {
+	for _, attr := range attributes {
+		if attr.DeleteValue != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func deleteValueLiteral(attr YamlConfigAttribute) (string, error) {
+	switch attr.Type {
+	case "Bool":
+		v, err := strconv.ParseBool(attr.DeleteValue)
+		if err != nil {
+			return "", fmt.Errorf("%q is not a Bool", attr.DeleteValue)
+		}
+		return fmt.Sprintf("types.BoolValue(%t)", v), nil
+	case "Int64":
+		v, err := strconv.ParseInt(attr.DeleteValue, 10, 64)
+		if err != nil {
+			return "", fmt.Errorf("%q is not an Int64", attr.DeleteValue)
+		}
+		return fmt.Sprintf("types.Int64Value(%d)", v), nil
+	case "String":
+		return fmt.Sprintf("types.StringValue(%s)", strconv.Quote(attr.DeleteValue)), nil
+	}
+	return "", fmt.Errorf("type %q is not supported (String, Int64 or Bool)", attr.Type)
+}
+
+// Templating helper function returning the Go expression that sets an attribute to its delete_value.
+func DeleteValueExpr(attr YamlConfigAttribute) string {
+	value, err := deleteValueLiteral(attr)
+	if err != nil {
+		panic(err)
+	}
+	return value
+}
+
+// Templating helper function returning the Go expression for the static
+// delete_body (default "{}"), substituting {id} with the state ID.
+func DeleteBodyLiteral(body string) string {
+	if body == "" {
+		body = "{}"
+	}
+	if strings.Contains(body, "{id}") {
+		return "strings.ReplaceAll(`" + body + "`, \"{id}\", state.Id.ValueString())"
+	}
+	return "`" + body + "`"
+}
+
+// Templating helper function returning the body argument of a PUT/POST Delete:
+// the local "body" when it is chosen at runtime (delete_global_body, delete_value),
+// otherwise the static delete_body expression.
+func DeleteBodyArg(config YamlConfig) string {
+	if config.DeleteGlobalBody != "" || HasDeleteValues(config.Attributes) {
+		return "body"
+	}
+	return DeleteBodyLiteral(config.DeleteBody)
 }
 
 // validateIgnoreExtraResponseValues rejects the flag on anything other than a

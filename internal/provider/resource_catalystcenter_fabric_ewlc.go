@@ -222,6 +222,7 @@ func (r *FabricEWLCResource) Update(ctx context.Context, req resource.UpdateRequ
 
 // End of section. //template:end update
 
+// Section below is generated&owned by "gen/generator.go". //template:begin delete
 func (r *FabricEWLCResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	applyProviderMeta(r.client, ctx, req.ProviderMeta)
 	var state FabricEWLC
@@ -233,11 +234,10 @@ func (r *FabricEWLCResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 
-	// Prepare body with enableWireless set to false
+	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
+	// Delete sends the state body with these attributes reset
 	state.EnableWireless = types.BoolValue(false)
 	body := state.toBody(ctx, state)
-
-	tflog.Debug(ctx, fmt.Sprintf("%s: Beginning Delete", state.Id.ValueString()))
 	res, err := r.client.Put(state.getPath(), body, cc.UseMutex)
 	if err != nil && !strings.Contains(err.Error(), "StatusCode 404") {
 		errorCode := res.Get("response.errorCode").String()
@@ -255,6 +255,8 @@ func (r *FabricEWLCResource) Delete(ctx context.Context, req resource.DeleteRequ
 
 	resp.State.RemoveResource(ctx)
 }
+
+// End of section. //template:end delete
 
 // Section below is generated&owned by "gen/generator.go". //template:begin import
 // End of section. //template:end import

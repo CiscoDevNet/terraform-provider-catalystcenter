@@ -30,6 +30,7 @@ attributes:
     example: 12345678-1234-1234-1234-123456789012
   - model_name: enableWireless
     mandatory: true
+    delete_value: "false"
     type: Bool
     description: Flag to enable or disable embedded wireless capabilities
     example: true

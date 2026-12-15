@@ -2063,18 +2063,36 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 
 	{{- if not .NoDelete}}
 	{{- if or .PutDelete .PostDelete}}
+	{{- if .DeleteGlobalBody}}
+	body := {{deleteBodyLiteral .DeleteBody}}
+	if globalRes, err := r.client.Get("/dna/intent/api/v1/sites?nameHierarchy=Global"); err != nil {
+		// If we can't determine the site, use the regular delete body as fallback
+		tflog.Warn(ctx, fmt.Sprintf("Failed to fetch Global site information, using default delete body: %s", err))
+	} else if globalId := globalRes.Get("response.0.id").String(); globalId != "" && globalId == state.{{toGoName (getId .Attributes).TfName}}.ValueString() {
+		body = `{{.DeleteGlobalBody}}`
+		tflog.Debug(ctx, fmt.Sprintf("%s: Using Global site delete body", state.Id.ValueString()))
+	}
+	{{- else if hasDeleteValues .Attributes}}
+	// Delete sends the state body with these attributes reset
+	{{- range .Attributes}}
+	{{- if .DeleteValue}}
+	state.{{toGoName .TfName}} = {{deleteValueExpr .}}
+	{{- end}}
+	{{- end}}
+	body := state.toBody(ctx, state)
+	{{- end}}
 	{{- if .DeleteNoId}}
-	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}}, {{if and .DeleteBody (strContains .DeleteBody "{id}")}}strings.ReplaceAll(`{{.DeleteBody}}`, "{id}", state.Id.ValueString()){{else}}`{{if .DeleteBody}}{{.DeleteBody}}{{else}}{}{{end}}`{{end}}{{- if .Mutex }}, cc.UseMutex{{- end}})
+	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}}, {{deleteBodyArg .}}{{- if .Mutex }}, cc.UseMutex{{- end}})
 	{{- else if .DeleteIdQueryParam}}
-	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}} + "?{{.DeleteIdQueryParam}}=" + url.QueryEscape(state.Id.ValueString()), {{if and .DeleteBody (strContains .DeleteBody "{id}")}}strings.ReplaceAll(`{{.DeleteBody}}`, "{id}", state.Id.ValueString()){{else}}`{{if .DeleteBody}}{{.DeleteBody}}{{else}}{}{{end}}`{{end}}{{- if .Mutex }}, cc.UseMutex{{- end}})
+	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}} + "?{{.DeleteIdQueryParam}}=" + url.QueryEscape(state.Id.ValueString()), {{deleteBodyArg .}}{{- if .Mutex }}, cc.UseMutex{{- end}})
 	{{- else if hasDeleteQueryParam .Attributes }}
 	{{- $queryParams := generateQueryParamString "DELETE" "state" .Attributes }}
 	{{- if $queryParams }}
 	params := {{$queryParams}}
 	{{- end}}
-	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}} + params, {{if and .DeleteBody (strContains .DeleteBody "{id}")}}strings.ReplaceAll(`{{.DeleteBody}}`, "{id}", state.Id.ValueString()){{else}}`{{if .DeleteBody}}{{.DeleteBody}}{{else}}{}{{end}}`{{end}}{{- if .Mutex }}, cc.UseMutex{{- end}})
+	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}} + params, {{deleteBodyArg .}}{{- if .Mutex }}, cc.UseMutex{{- end}})
 	{{- else}}
-	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}} + "/" + url.QueryEscape(state.Id.ValueString()), {{if and .DeleteBody (strContains .DeleteBody "{id}")}}strings.ReplaceAll(`{{.DeleteBody}}`, "{id}", state.Id.ValueString()){{else}}`{{if .DeleteBody}}{{.DeleteBody}}{{else}}{}{{end}}`{{end}}){{- if .Mutex }}, cc.UseMutex{{- end}}
+	res, err := r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}} + "/" + url.QueryEscape(state.Id.ValueString()), {{deleteBodyArg .}}{{- if .Mutex }}, cc.UseMutex{{- end}})
 	{{- end}}
 	{{- if and .RetryOnErrorCodes .DeleteNoId}}
 	if err != nil {
@@ -2098,7 +2116,7 @@ func (r *{{camelCase .Name}}Resource) Delete(ctx context.Context, req resource.D
 				tflog.Warn(ctx, fmt.Sprintf("%s: Error code %s encountered, waiting %v before retry (elapsed: %v, max: %v)",
 					state.Id.ValueString(), errorCode, retryInterval, time.Since(startTime), maxWaitTime))
 				time.Sleep(retryInterval)
-				res, err = r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}}, {{if and .DeleteBody (strContains .DeleteBody "{id}")}}strings.ReplaceAll(`{{.DeleteBody}}`, "{id}", state.Id.ValueString()){{else}}`{{if .DeleteBody}}{{.DeleteBody}}{{else}}{}{{end}}`{{end}}{{- if .Mutex }}, cc.UseMutex{{- end}})
+				res, err = r.client.{{if .PostDelete}}Post{{else}}Put{{end}}({{if .DeleteRestEndpoint}}state.getPathDelete(){{else}}state.getPath(){{end}}, {{deleteBodyArg .}}{{- if .Mutex }}, cc.UseMutex{{- end}})
 
 				if err == nil {
 					shouldRetry = false
