@@ -23,6 +23,7 @@ resource "catalystcenter_template" "example" {
       instruction_text = "My instructions"
       not_param        = false
       param_array      = false
+      sensitive        = false
       parameter_name   = "hostname"
       required         = false
       selection_type   = "SINGLE_SELECT"

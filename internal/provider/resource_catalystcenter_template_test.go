@@ -47,6 +47,7 @@ func TestAccCcTemplate(t *testing.T) {
 	checks = append(checks, resource.TestCheckResourceAttr("catalystcenter_template.test", "template_params.0.instruction_text", "My instructions"))
 	checks = append(checks, resource.TestCheckResourceAttr("catalystcenter_template.test", "template_params.0.not_param", "false"))
 	checks = append(checks, resource.TestCheckResourceAttr("catalystcenter_template.test", "template_params.0.param_array", "false"))
+	checks = append(checks, resource.TestCheckResourceAttr("catalystcenter_template.test", "template_params.0.sensitive", "false"))
 	checks = append(checks, resource.TestCheckResourceAttr("catalystcenter_template.test", "template_params.0.parameter_name", "hostname"))
 	checks = append(checks, resource.TestCheckResourceAttr("catalystcenter_template.test", "template_params.0.required", "false"))
 	checks = append(checks, resource.TestCheckResourceAttr("catalystcenter_template.test", "template_params.0.selection_type", "SINGLE_SELECT"))
@@ -122,6 +123,7 @@ func testAccCcTemplateConfig_all() string {
 	config += `	  instruction_text = "My instructions"` + "\n"
 	config += `	  not_param = false` + "\n"
 	config += `	  param_array = false` + "\n"
+	config += `	  sensitive = false` + "\n"
 	config += `	  parameter_name = "hostname"` + "\n"
 	config += `	  required = false` + "\n"
 	config += `	  selection_type = "SINGLE_SELECT"` + "\n"

@@ -85,6 +85,7 @@ Read-Only:
 - `required` (Boolean) Is parameter required
 - `selection_type` (String) Type of selection
 - `selection_values` (Map of String) Selection values
+- `sensitive` (Boolean) Mask the value of this parameter and do not store it with the template
 
 <a id="nestedatt--template_params--ranges"></a>
 ### Nested Schema for `template_params.ranges`
