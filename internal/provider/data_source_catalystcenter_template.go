@@ -156,6 +156,10 @@ func (d *TemplateDataSource) Schema(ctx context.Context, req datasource.SchemaRe
 							MarkdownDescription: "Is it an array",
 							Computed:            true,
 						},
+						"sensitive": schema.BoolAttribute{
+							MarkdownDescription: "Mask the value of this parameter and do not store it with the template",
+							Computed:            true,
+						},
 						"parameter_name": schema.StringAttribute{
 							MarkdownDescription: "Name of the template parameter",
 							Computed:            true,

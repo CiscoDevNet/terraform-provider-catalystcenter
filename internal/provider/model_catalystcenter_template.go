@@ -64,6 +64,7 @@ type TemplateTemplateParams struct {
 	InstructionText       types.String                   `tfsdk:"instruction_text"`
 	NotParam              types.Bool                     `tfsdk:"not_param"`
 	ParamArray            types.Bool                     `tfsdk:"param_array"`
+	Sensitive             types.Bool                     `tfsdk:"sensitive"`
 	ParameterName         types.String                   `tfsdk:"parameter_name"`
 	Ranges                []TemplateTemplateParamsRanges `tfsdk:"ranges"`
 	Required              types.Bool                     `tfsdk:"required"`
@@ -175,6 +176,9 @@ func (data Template) toBody(ctx context.Context, state Template) string {
 			}
 			if !item.ParamArray.IsNull() {
 				itemBody, _ = sjson.Set(itemBody, "paramArray", item.ParamArray.ValueBool())
+			}
+			if !item.Sensitive.IsNull() {
+				itemBody, _ = sjson.Set(itemBody, "sensitiveField", item.Sensitive.ValueBool())
 			}
 			if !item.ParameterName.IsNull() {
 				itemBody, _ = sjson.Set(itemBody, "parameterName", item.ParameterName.ValueString())
@@ -345,6 +349,11 @@ func (data *Template) fromBody(ctx context.Context, res gjson.Result) {
 			} else {
 				item.ParamArray = types.BoolNull()
 			}
+			if cValue := v.Get("sensitiveField"); cValue.Exists() {
+				item.Sensitive = types.BoolValue(cValue.Bool())
+			} else {
+				item.Sensitive = types.BoolNull()
+			}
 			if cValue := v.Get("parameterName"); cValue.Exists() {
 				item.ParameterName = types.StringValue(cValue.String())
 			} else {
@@ -511,8 +520,8 @@ func (data *Template) updateFromBody(ctx context.Context, res gjson.Result) {
 		data.TemplateContent = types.StringNull()
 	}
 	for i := range data.TemplateParams {
-		keys := [...]string{"binding", "dataType", "defaultValue", "description", "displayName", "instructionText", "notParam", "paramArray", "parameterName", "required", "selection.selectionType"}
-		keyValues := [...]string{data.TemplateParams[i].Binding.ValueString(), data.TemplateParams[i].DataType.ValueString(), data.TemplateParams[i].DefaultValue.ValueString(), data.TemplateParams[i].Description.ValueString(), data.TemplateParams[i].DisplayName.ValueString(), data.TemplateParams[i].InstructionText.ValueString(), strconv.FormatBool(data.TemplateParams[i].NotParam.ValueBool()), strconv.FormatBool(data.TemplateParams[i].ParamArray.ValueBool()), data.TemplateParams[i].ParameterName.ValueString(), strconv.FormatBool(data.TemplateParams[i].Required.ValueBool()), data.TemplateParams[i].SelectionType.ValueString()}
+		keys := [...]string{"binding", "dataType", "defaultValue", "description", "displayName", "instructionText", "notParam", "paramArray", "sensitiveField", "parameterName", "required", "selection.selectionType"}
+		keyValues := [...]string{data.TemplateParams[i].Binding.ValueString(), data.TemplateParams[i].DataType.ValueString(), data.TemplateParams[i].DefaultValue.ValueString(), data.TemplateParams[i].Description.ValueString(), data.TemplateParams[i].DisplayName.ValueString(), data.TemplateParams[i].InstructionText.ValueString(), strconv.FormatBool(data.TemplateParams[i].NotParam.ValueBool()), strconv.FormatBool(data.TemplateParams[i].ParamArray.ValueBool()), strconv.FormatBool(data.TemplateParams[i].Sensitive.ValueBool()), data.TemplateParams[i].ParameterName.ValueString(), strconv.FormatBool(data.TemplateParams[i].Required.ValueBool()), data.TemplateParams[i].SelectionType.ValueString()}
 
 		var r gjson.Result
 		res.Get("templateParams").ForEach(
@@ -572,6 +581,11 @@ func (data *Template) updateFromBody(ctx context.Context, res gjson.Result) {
 			data.TemplateParams[i].ParamArray = types.BoolValue(value.Bool())
 		} else {
 			data.TemplateParams[i].ParamArray = types.BoolNull()
+		}
+		if value := r.Get("sensitiveField"); value.Exists() && !data.TemplateParams[i].Sensitive.IsNull() {
+			data.TemplateParams[i].Sensitive = types.BoolValue(value.Bool())
+		} else {
+			data.TemplateParams[i].Sensitive = types.BoolNull()
 		}
 		if value := r.Get("parameterName"); value.Exists() && !data.TemplateParams[i].ParameterName.IsNull() {
 			data.TemplateParams[i].ParameterName = types.StringValue(value.String())

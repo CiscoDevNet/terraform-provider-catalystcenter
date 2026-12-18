@@ -38,6 +38,7 @@ resource "catalystcenter_template" "example" {
       instruction_text = "My instructions"
       not_param        = false
       param_array      = false
+      sensitive        = false
       parameter_name   = "hostname"
       required         = false
       selection_type   = "SINGLE_SELECT"
@@ -127,6 +128,7 @@ Optional:
 - `selection_type` (String) Type of selection
   - Choices: `SINGLE_SELECT`, `MULTI_SELECT`
 - `selection_values` (Map of String) Selection values
+- `sensitive` (Boolean) Mask the value of this parameter and do not store it with the template
 
 <a id="nestedatt--template_params--ranges"></a>
 ### Nested Schema for `template_params.ranges`
