@@ -171,6 +171,10 @@ func (r *TemplateResource) Schema(ctx context.Context, req resource.SchemaReques
 							MarkdownDescription: helpers.NewAttributeDescription("Is it an array").String,
 							Optional:            true,
 						},
+						"sensitive": schema.BoolAttribute{
+							MarkdownDescription: helpers.NewAttributeDescription("Mask the value of this parameter and do not store it with the template").String,
+							Optional:            true,
+						},
 						"parameter_name": schema.StringAttribute{
 							MarkdownDescription: helpers.NewAttributeDescription("Name of the template parameter").String,
 							Optional:            true,

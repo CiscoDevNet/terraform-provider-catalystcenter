@@ -118,6 +118,11 @@ attributes:
         type: Bool
         description: Is it an array
         example: false
+      - model_name: sensitiveField
+        tf_name: sensitive
+        type: Bool
+        description: Mask the value of this parameter and do not store it with the template
+        example: false
       - model_name: parameterName
         type: String
         description: Name of the template parameter

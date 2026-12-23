@@ -1,3 +1,7 @@
+## 0.6.12 (unreleased)
+
+- Add `sensitive` attribute to the `template_params` of the `catalystcenter_template` resource and data source to mark a template parameter as sensitive; updating a template no longer clears the sensitive flag of its parameters when `sensitive` is set
+
 ## 0.6.11
 
 - Fix `catalystcenter_device` destroy failing with `ResourceNotFound` when the device was already removed from the inventory
